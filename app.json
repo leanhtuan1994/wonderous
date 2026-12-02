@@ -1,0 +1,9 @@
+{
+  "name": "Wonderous",
+  "modules": [
+    "Modules/*"
+  ],
+  "ios": {
+    "target": "NitroUI"
+  }
+}

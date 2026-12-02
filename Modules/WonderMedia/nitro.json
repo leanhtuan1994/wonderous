@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "wondermedia"
+  ],
+  "apple": {
+    "moduleName": "WonderMedia"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "wondermedia"
+    ],
+    "cxxLibName": "WonderMedia"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

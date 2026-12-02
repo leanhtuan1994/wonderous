@@ -1,0 +1,3 @@
+# Port the content and screens
+
+Use the Flutter router, screen implementations, two ARB catalogs and original artwork as the reference. Preserve the order of eight wonders, all editorial sections, historical events, photo and artifact identifiers, artifact search and collectible states. Keep progress across launches. Implement the three onboarding pages, home carousel, menu, four wonder tabs, nested viewers, timeline, collection and settings using native Nitro UI views. Check data consistency and compile TypeScript as each path becomes available. Retain the upstream license and keep development credentials out of the published tree.

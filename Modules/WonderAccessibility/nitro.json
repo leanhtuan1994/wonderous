@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "wonderaccessibility"
+  ],
+  "apple": {
+    "moduleName": "WonderAccessibility"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "wonderaccessibility"
+    ],
+    "cxxLibName": "WonderAccessibility"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

@@ -1,0 +1,10 @@
+import greatWall from './greatWall'
+import petra from './petra'
+import colosseum from './colosseum'
+import chichenItza from './chichenItza'
+import machuPicchu from './machuPicchu'
+import tajMahal from './tajMahal'
+import christRedeemer from './christRedeemer'
+import pyramidsGiza from './pyramidsGiza'
+export { default as art } from './common'
+export const scenes = { greatWall, petra, colosseum, chichenItza, machuPicchu, tajMahal, christRedeemer, pyramidsGiza }
