@@ -1,7 +1,8 @@
-import { createRef, memo, useEffect, useState, type ReactNode } from 'react'
+import { createRef, memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Image, View, type ViewRef } from 'nitro-ui-renderer'
 import { ImageLoader } from 'nitro-ui-renderer/hybrids'
 import { art, scenes } from './assets'
+import { media } from './media'
 import { maps } from './assets/editorial'
 import italic from './assets/editorial/Raleway-MediumItalic.ttf'
 import calloutFont from './assets/editorial/Raleway-BoldItalic.ttf'
@@ -293,6 +294,13 @@ export const ArticleBody = memo(function ArticleBody({
 }: BodyProps) {
   const outer = Math.min(800, width)
   const inner = Math.max(100, outer - 48)
+  const mapHost = useRef<ViewRef>(null)
+  useEffect(() => {
+    const view = mapHost.current
+    if (!view) return
+    media.setMapPreview(view, w.lat, w.lng, locale, true)
+    return () => media.setMapPreview(view, w.lat, w.lng, locale, false)
+  }, [w.lat, w.lng, locale])
   const caps = locale === 'en'
   const paragraph = (text: string, drop: boolean) => (
     <Paragraph text={text} width={inner} caps={caps && drop} />
@@ -373,6 +381,7 @@ export const ArticleBody = memo(function ArticleBody({
               resizeMode="contain"
               layout={{ width: 28, height: 38, marginBottom: 38 }}
             />
+            <View ref={mapHost} layout={fill} isUserInteractionEnabled={false} />
           </Box>
           <Label
             font={italic}

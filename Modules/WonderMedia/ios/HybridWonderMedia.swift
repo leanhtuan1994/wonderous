@@ -1,5 +1,6 @@
 internal import Foundation
 internal import WebKit
+internal import NitroUIRenderer
 internal import NitroModules
 internal import UIKit
 internal import WidgetKit
@@ -53,14 +54,48 @@ final class HybridWonderMedia: HybridWonderMediaSpec {
     presenter?.present(screen, animated: true)
   }
 
-  func showMap(latitude: Double, longitude: Double, title: String) throws {
-    guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { return }
+  func setMapPreview(view: any HybridViewSpec, latitude: Double, longitude: Double, language: String, enabled: Bool) {
+    let host = view.view
+    Task { @MainActor in
+      for case let preview as InlineMap in host.subviews { preview.stopLoading(); preview.removeFromSuperview() }
+      guard enabled, let url = mapURL(latitude, longitude, previewLanguage: language) else { return }
+      let preview = InlineMap(frame: host.bounds, configuration: WKWebViewConfiguration())
+      preview.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      preview.alpha = 0
+      preview.isUserInteractionEnabled = false
+      preview.accessibilityElementsHidden = true
+      preview.navigationDelegate = preview
+      host.addSubview(preview)
+      preview.loadHTMLString(mapPage(url), baseURL: appOrigin)
+    }
+  }
+
+  private var appOrigin: URL {
+    URL(string: "https://" + (Bundle.main.bundleIdentifier ?? "com.leanhtuan.wonderous") + "/")!
+  }
+
+  private func mapURL(_ latitude: Double, _ longitude: Double, previewLanguage: String? = nil) -> URL? {
+    guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
     var map = URLComponents(string: "https://maps.google.com/maps")!
     map.queryItems = [
-      URLQueryItem(name: "q", value: "\(latitude),\(longitude)"), URLQueryItem(name: "t", value: "h"),
-      URLQueryItem(name: "z", value: "17"), URLQueryItem(name: "output", value: "embed")
+      URLQueryItem(name: "q", value: "\(latitude),\(longitude)"), URLQueryItem(name: "t", value: previewLanguage == nil ? "h" : "m"),
+      URLQueryItem(name: "z", value: previewLanguage == nil ? "17" : "3"), URLQueryItem(name: "output", value: "embed")
     ]
-    guard let url = map.url else { return }
+    if let previewLanguage { map.queryItems?.append(URLQueryItem(name: "hl", value: previewLanguage == "zh" ? "zh-CN" : "en")) }
+    return map.url
+  }
+
+  private func mapPage(_ url: URL) -> String {
+    let address = url.absoluteString.replacingOccurrences(of: "&", with: "&amp;")
+    return """
+      <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+      <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block}</style>
+      <iframe src="\(address)" allowfullscreen></iframe>
+      """
+  }
+
+  func showMap(latitude: Double, longitude: Double, title: String) throws {
+    guard let url = mapURL(latitude, longitude) else { return }
     Task { @MainActor in showWeb(url, title: title, isVideo: false) }
   }
 
@@ -78,18 +113,12 @@ final class HybridWonderMedia: HybridWonderMediaSpec {
     screen.view = web
     screen.title = title
     screen.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak screen] _ in screen?.dismiss(animated: true) })
-    let origin = URL(string: "https://" + (Bundle.main.bundleIdentifier ?? "com.leanhtuan.wonderous") + "/")!
     if isVideo {
       var request = URLRequest(url: url)
-      request.setValue(origin.absoluteString, forHTTPHeaderField: "Referer")
+      request.setValue(appOrigin.absoluteString, forHTTPHeaderField: "Referer")
       web.load(request)
     } else {
-      let address = url.absoluteString.replacingOccurrences(of: "&", with: "&amp;")
-      web.loadHTMLString("""
-        <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-        <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block}</style>
-        <iframe src="\(address)" allowfullscreen></iframe>
-        """, baseURL: origin)
+      web.loadHTMLString(mapPage(url), baseURL: appOrigin)
     }
     let navigation = UINavigationController(rootViewController: screen)
     navigation.view.accessibilityIdentifier = isVideo ? "wonderousVideo" : "wonderousMap"
@@ -121,5 +150,16 @@ final class HybridWonderMedia: HybridWonderMediaSpec {
       defaults?.set(data.base64EncodedString(), forKey: "lastDiscoveredImageData")
       WidgetCenter.shared.reloadTimelines(ofKind: "WonderousWidget")
     }.resume()
+  }
+}
+
+/// Keep the bundled map visible when Google Maps cannot be reached.
+private final class InlineMap: WKWebView, WKNavigationDelegate {
+  func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+               decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    if !navigationResponse.isForMainFrame,
+       let response = navigationResponse.response as? HTTPURLResponse,
+       (200..<300).contains(response.statusCode), response.url?.scheme == "https" { alpha = 1 }
+    decisionHandler(.allow)
   }
 }

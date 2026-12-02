@@ -17,7 +17,7 @@ import {
   type ViewRef,
 } from 'nitro-ui-renderer'
 import { useNavigation } from 'nitro-ui-navigation'
-import { WonderMedia } from 'app-wondermedia'
+import { media } from './media'
 import { art, scenes } from './assets'
 import { AccessibilityLocale } from './accessibility'
 import { masks, badgeTitles } from './assets/editorial'
@@ -27,7 +27,7 @@ import { WonderTitle } from './home'
 import { Illustration } from './illustration'
 import { Box, center, fill, fonts, IconButton, Label, palette, Scroll, useSize } from './ui'
 
-export const media = new WonderMedia()
+export { media } from './media'
 
 export function formatYear(locale: Locale, year: number) {
   return t(locale, 'yearFormat', {

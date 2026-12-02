@@ -33,7 +33,7 @@ Các bài viết, hình minh họa và chỉ mục tìm kiếm đi kèm ứng d�
 
 Đã chạy bản Release trên iOS Simulator và Android Emulator, đối chiếu giao diện với ảnh chụp ứng dụng Flutter gốc và kiểm tra luồng tìm hiện vật → mở bộ sưu tập → đóng và mở lại ứng dụng. Bộ kiểm thử so sánh toàn bộ dữ liệu hai ngôn ngữ với danh mục Dart gốc, gồm 192 ảnh, 2.686 mục tra cứu và 24 hiện vật ẩn.
 
-Ảnh bản đồ trong bài viết dùng dữ liệu Natural Earth lưu trên thiết bị. Kiểu bản đồ và nhãn địa danh khác Google Maps trong bản gốc. Bản đồ tương tác và video dùng trình xem web trong ứng dụng. Chữ, thao tác chuyển màn hình và một số hiệu ứng động có thể khác theo bộ hiển thị native. [Phạm vi kiểm chứng](plans/261202-2114-wonderous-nitro/phase-02-delivery.md).
+Trong bài viết, bản đồ trực tuyến mở ở mức thu phóng 3. Chạm để xem bản đồ vệ tinh ở mức 17. Khi ngoại tuyến, ứng dụng dùng bản đồ Natural Earth đã đóng gói, với kiểu bản đồ và nhãn địa danh riêng. Google Maps và YouTube dùng trình xem web trong ứng dụng. Chữ, thao tác chuyển màn hình và một số hiệu ứng động có thể khác theo bộ hiển thị native. [Phạm vi kiểm chứng](plans/261202-2114-wonderous-nitro/phase-02-delivery.md).
 
 ## Nguồn và giấy phép
 

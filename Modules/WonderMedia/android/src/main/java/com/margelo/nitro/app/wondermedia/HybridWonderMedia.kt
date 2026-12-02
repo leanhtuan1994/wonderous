@@ -3,27 +3,47 @@ package com.margelo.nitro.app.wondermedia
 import android.net.Uri
 import android.os.Bundle
 import android.os.LocaleList
+import android.view.ViewGroup
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.callAndForget
 import com.margelo.nitro.renderer.AndroidHost
+import com.margelo.nitro.renderer.HybridViewSpec
+import com.margelo.nitro.renderer.NativeView
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 
 class HybridWonderMedia : HybridWonderMediaSpec() {
   override var onLink: Callback<(String) -> Unit>? = null
+  private val previews = WeakHashMap<ViewGroup, WeakReference<InlineMapPreview>>()
 
   override fun preferredLanguage(): String = LocaleList.getDefault()[0].toLanguageTag()
 
   // Only the iOS widget delivers collection links in the original app.
   override fun takePendingLink(): String = ""
 
-  override fun showMap(latitude: Double, longitude: Double, title: String) {
-    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
-    val map = Uri.parse("https://maps.google.com/maps").buildUpon()
+  private fun mapUrl(latitude: Double, longitude: Double, mapType: String, zoom: String, language: String): Uri =
+    Uri.parse("https://maps.google.com/maps").buildUpon()
       .appendQueryParameter("q", "$latitude,$longitude")
-      .appendQueryParameter("t", "h")
-      .appendQueryParameter("z", "17")
+      .appendQueryParameter("t", mapType)
+      .appendQueryParameter("z", zoom)
+      .appendQueryParameter("hl", language)
       .appendQueryParameter("output", "embed")
       .build()
-    openViewer(map, title)
+
+  override fun setMapPreview(view: HybridViewSpec, latitude: Double, longitude: Double, language: String, enabled: Boolean) {
+    val host = (view as NativeView).nativeState.view as? ViewGroup ?: return
+    val current = previews[host]?.get()
+    val url = if (enabled && latitude in -90.0..90.0 && longitude in -180.0..180.0)
+      mapUrl(latitude, longitude, "m", "3", language) else null
+    if (current?.url == url) return
+    current?.dispose()
+    previews.remove(host)
+    if (url != null) previews[host] = WeakReference(InlineMapPreview(host, url))
+  }
+
+  override fun showMap(latitude: Double, longitude: Double, title: String) {
+    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
+    openViewer(mapUrl(latitude, longitude, "h", "17", preferredLanguage()), title)
   }
 
   override fun showVideo(id: String) {
