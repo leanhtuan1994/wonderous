@@ -2,7 +2,7 @@
 
 Wonderous is a native iOS and Android port of gskinner’s Flutter app, built with React, TypeScript, and Nitro UI. Swipe between eight illustrated world wonders to explore their history and architecture, browse photographs, and discover museum artifacts. The app includes the original English and Simplified Chinese content.
 
-![Three iOS recordings showing a swipe from the Great Wall to Petra and the Colosseum, the Great Wall photo gallery, and the reveal of Jar with Dragon](docs/wonderous-in-motion.gif)
+![Three iOS recordings showing a swipe from the Great Wall to Petra and the Colosseum, the Great Wall photo gallery, and the reveal of Jar with Dragon](docs/wonderous-motion-demo.gif)
 
 In the iOS demo, the monument follows your swipe as the sky and foreground blend into the next wonder. The center panel follows a path through the Great Wall photo gallery. In the right panel, tapping a hidden jar reveals *Jar with Dragon* and adds it to your collection. [View still screenshots](docs/wonderous-preview.jpg).
 
