@@ -2,7 +2,9 @@
 
 Wonderous is a native iOS and Android port of gskinner’s Flutter app, built with React, TypeScript, and Nitro UI. Swipe between eight illustrated world wonders to explore their history and architecture, browse photographs, and discover museum artifacts. The app includes the original English and Simplified Chinese content.
 
-![The Great Wall home screen, its illustrated article, and the artifact collection on iOS](docs/wonderous-preview.jpg)
+![Three iOS recordings showing a swipe from the Great Wall to Petra and the Colosseum, the Great Wall photo gallery, and the reveal of Jar with Dragon](docs/wonderous-in-motion.gif)
+
+In the iOS demo, the monument follows your swipe as the sky and foreground blend into the next wonder. The center panel follows a path through the Great Wall photo gallery. In the right panel, tapping a hidden jar reveals *Jar with Dragon* and adds it to your collection. [View still screenshots](docs/wonderous-preview.jpg).
 
 ## Getting started
 
@@ -50,6 +52,8 @@ Articles, illustrations, and the artifact search index ship with the app. Galler
 ## Comparison with the Flutter app
 
 The port was tested on iOS Simulator and Android Emulator, including discovering an artifact, opening its collection entry, and checking that progress survived a restart. The catalog tests compare both locales against the original Dart data, including 192 photographs, 2,686 search entries, and 24 hidden artifacts. See the [catalog tests](tests/data-parity.test.ts).
+
+On Home, dragging horizontally moves the monument while the sky and foreground blend between wonders. Pull up to open the article, or release a short pull to return to the illustration. Onboarding captions and museum carousel cards also follow the drag. The page settling and staged entrances respect the system’s reduced-motion setting.
 
 The comparison image shows the Flutter app in the top row and this port in the bottom row. Native text rendering, transitions, and embedded media controls can differ. [Compare the home screen, article, and gallery](docs/flutter-nitro-comparison.jpg).
 
