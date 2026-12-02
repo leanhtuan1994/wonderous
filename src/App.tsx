@@ -131,8 +131,7 @@ function TabBar({
     s.wonderDetailsTabLabelArtifacts,
     s.wonderDetailsTabLabelEvents,
   ]
-  const bg = tab !== 1,
-    active = bg ? '#c47642' : palette.accent
+  const bg = tab !== 1
   return (
     <View
       layout={
@@ -156,11 +155,11 @@ function TabBar({
         accessibilityLabel={s.wonderDetailsTabSemanticBack}
         onPress={home}
         layout={{ width: 74, height: 74, padding: bg ? 6 : 2 }}
-        style={{ background: bg ? 'white' : 'transparent', cornerRadius: 37 }}
+        style={{ background: 'white', cornerRadius: 37 }}
       >
         <View
           layout={{ width: '100%', height: '100%', overflow: 'hidden' }}
-          style={{ cornerRadius: 36 }}
+          style={{ cornerRadius: 36, background: wonder.fgColor }}
         >
           <Image image={scenes[wonder.id]['wonder-button']} layout={fill} />
         </View>
@@ -182,7 +181,7 @@ function TabBar({
             image={art[`tab-${name}${i === tab ? '-active' : ''}`]}
             resizeMode="contain"
             layout={{ width: 32, height: 32 }}
-            style={{ tintColor: i === tab ? active : bg ? palette.black : 'white' }}
+            style={i === tab ? undefined : { tintColor: bg ? palette.black : 'white' }}
           />
         </Box>
       ))}

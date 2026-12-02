@@ -346,6 +346,8 @@ export function About({ locale, back }: { locale: Locale; back: () => void }) {
   const safe = useSafeAreaInsets(),
     s = strings[locale]
   const [licenses, showLicenses] = useState(false)
+  const { height } = useSize()
+  const dialogHeight = Math.min(licenses ? 320 : 620, height - safe.top - safe.bottom - 48)
   const heading = licenses ? (locale === 'zh' ? '许可信息' : 'Licenses') : s.appName
   const link = (text: string, url: string) => (
     <Box accessibilityLabel={text} onPress={() => void Linking.openURL(url)}>
@@ -366,7 +368,7 @@ export function About({ locale, back }: { locale: Locale; back: () => void }) {
       style={{ background: palette.black }}
     >
       <View
-        layout={{ maxWidth: 440, maxHeight: '92%', width: '100%', padding: 22 }}
+        layout={{ maxWidth: 440, height: dialogHeight, width: '100%', padding: 22 }}
         style={{ background: palette.paper, cornerRadius: 8 }}
       >
         <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16 }}>
@@ -380,7 +382,7 @@ export function About({ locale, back }: { locale: Locale; back: () => void }) {
             </Label>
           </View>
         </View>
-        <Scroll layout={{ flexShrink: 1 }} content={{ gap: 12 }}>
+        <Scroll layout={{ flex: 1 }} content={{ gap: 12 }}>
           {licenses ? (
             <>
               {link(
