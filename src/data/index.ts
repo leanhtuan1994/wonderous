@@ -15,10 +15,10 @@ export function t(locale: Locale, key: StringKey, params: Record<string, number 
   );
 }
 
-const wonders = { en: buildWonders(en), zh: buildWonders(zh) };
+const wonders: Partial<Record<Locale, ReturnType<typeof buildWonders>>> = {};
 
 export function getWonders(locale: Locale) {
-  return wonders[locale];
+  return wonders[locale] ??= buildWonders(strings[locale]);
 }
 
 export const timelineStartYear = -3000;

@@ -1,8 +1,15 @@
 // In source order from lib/logic/data/wonders_data/search/.
 import type { SearchEntry, WonderId } from './types';
 
-export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; searchData: SearchEntry[] }> = {
-  greatWall: {
+type SearchCatalog = { searchSuggestions: string[]; searchData: SearchEntry[] };
+const loaded: Partial<Record<WonderId, SearchCatalog>> = {};
+
+export function getSearchCatalog(id: WonderId): SearchCatalog {
+  return loaded[id] ??= catalogs[id]();
+}
+
+const catalogs: Record<WonderId, () => SearchCatalog> = {
+  greatWall: () => ({
     searchSuggestions: ["longquan", "bodhisattva", "horn", "figure", "mirror", "mythical", "jingdezhen", "figures", "model", "birds", "mirrors", "sample", "stand", "copper", "tomb", "architectural", "celadon", "alloy", "silver", "ware", "colored", "incense", "sculpture", "earthenware", "sancai", "incised", "ink", "color", "ceramics", "vase", "cloisonn", "rhinoceros", "dragons", "green", "floral", "tool", "carving", "ivory", "overglaze", "set", "vessel", "glass", "dragon", "white", "cobalt", "cup", "shape", "limestone", "fragment", "brush", "peach", "meiping", "decoration", "nephrite", "lead", "chinese", "red", "gilt", "lotus", "bronze", "ivories", "jade", "water", "dish", "porcelain", "flowers", "black", "bottle", "wood", "design", "pottery", "paintings", "bloom", "painted", "gold", "jar", "polychrome", "bottles", "snuff", "seated", "box", "buddha", "underglaze", "traces", "pigment", "enamel", "metalwork", "stopper", "brown", "burner", "covered", "furniture", "garden", "gilding", "bowl", "pair", "enamels", "blue", "transparent", "gourd", "scene", "stoneware", "glaze"],
     searchData: [
       { year: 1600, id: 43350, title: "Vase with auspicious animals", keywords: "vase|cloisonné enamel|cloisonné", aspectRatio: 0 },
@@ -494,8 +501,8 @@ export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; sear
       { year: 1849, id: 40812, title: "Lobed tray with rock, flowers, and butterflies", keywords: "tray|painted enamel on copper alloy|enamels", aspectRatio: 0 },
       { year: 1949, id: 62073, title: "Shellac wheel for carving jade", keywords: "jade carving tool|shellac resin and steel|hardstone", aspectRatio: 0 },
     ],
-  },
-  petra: {
+  }),
+  petra: () => ({
     searchSuggestions: ["stamp", "figure", "cylinder", "membranophone", "seal", "copper", "molded", "brass", "dagger", "alloy", "silver", "slip", "animal", "stone", "opaque", "sculpture", "earthenware", "incised", "ink", "jambiya", "paper", "ceramics", "jasper", "metal", "unguentarium", "ceramic", "stonepaste", "leather", "green", "nude", "folio", "glazed", "sherd", "vessel", "white", "chordophone", "fragment", "book", "lute", "decoration", "headed", "female", "codices", "illustrated", "scaraboid", "drum", "shahnama", "jewelry", "bronze", "steatite", "porcelain", "plucked", "wood", "cultic", "kings", "painted", "gold", "watercolor", "quartz", "scarab", "steel", "lamp", "manuscript", "daggers", "splash", "head", "sheath", "jug", "bowl", "scene"],
     searchData: [
       { year: 1199, id: 451550, title: "Fragment", keywords: "fragment|stonepaste; slip painted, glazed|ceramics", aspectRatio: 0 },
@@ -840,8 +847,8 @@ export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; sear
       { year: 50, id: 325917, title: "Bowl", keywords: "bowl|ceramic|", aspectRatio: 0 },
       { year: -125, id: 326695, title: "Standing male figure", keywords: "sculpture|alabaster (gypsum)|", aspectRatio: 0 },
     ],
-  },
-  colosseum: {
+  }),
+  colosseum: () => ({
     searchSuggestions: ["marble", "wall", "mosaic", "ornament", "miscellaneous", "pentelic", "grotesque", "denarius", "amphora", "handle", "silver", "terracotta", "stone", "sculpture", "phallic", "urn", "cinerary", "vase", "beaker", "ivory", "fresco", "glass", "cup", "shape", "fragment", "aureus", "decoration", "sestertius", "coins", "perfume", "statuette", "gems", "amulet", "bronzes", "drinking", "relief", "barbotine", "bronze", "emperor", "villa", "bottle", "intaglio", "inlay", "fragmentary", "ribbed", "paintings", "gold", "jar", "inscription", "lamp", "bone", "head", "painting", "flask", "statue", "imperial", "jug", "terracottas", "bowl", "vases", "portrait"],
     searchData: [
       { year: 325, id: 249380, title: "Glass ornament in the shape of a fish", keywords: "ornament in the form of a fish|glass|glass", aspectRatio: 0 },
@@ -1338,8 +1345,8 @@ export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; sear
       { year: 300, id: 248068, title: "Bronze nummus of Constantius I Chlorus", keywords: "nummus|bronze|coins", aspectRatio: 0 },
       { year: 195, id: 250351, title: "Fragment of terra sigillata", keywords: "vase fragment|terracotta|vases", aspectRatio: 0 },
     ],
-  },
-  chichenItza: {
+  }),
+  chichenItza: () => ({
     searchSuggestions: ["stamp", "yoke", "hacha", "god", "male", "female", "serpentine", "figure", "andesite", "cylindrical", "chisel", "earflare", "cinnabar", "relief", "model", "plate", "ornament", "red", "censer", "jade", "slip", "gold", "implements", "musical", "jar", "stone", "sculpture", "pendant", "rattle", "monkey", "seated", "mythological", "beads", "ceramics", "ornaments", "pigment", "instruments", "deity", "head", "ceramic", "shell", "containers", "flint", "bird", "bead", "ochre", "carved", "jadeite", "face", "tripod", "tubular", "vessel", "celt", "bowl", "eagle", "paint", "limestone", "scene", "lid"],
     searchData: [
       { year: 500, id: 317885, title: "Bowl", keywords: "bowl|ceramic|ceramics-containers", aspectRatio: 0 },
@@ -1532,8 +1539,8 @@ export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; sear
       { year: 1400, id: 317320, title: "Blade", keywords: "blade|flint|stone-implements", aspectRatio: 0 },
       { year: 400, id: 309713, title: "Yoke-Form Vessel", keywords: "vessel with lid|ceramic, red pigment (possibly cinnabar)|ceramics-containers", aspectRatio: 0 },
     ],
-  },
-  machuPicchu: {
+  }),
+  machuPicchu: () => ({
     searchSuggestions: ["hat", "figure", "earflare", "prosopis", "fiber", "ornament", "paccha", "copper", "feline", "bronze", "canopa", "costumes", "dish", "tomb", "lime", "miniature", "top", "wood", "bottle", "gilded", "inlay", "tumi", "alloy", "silver", "pin", "slip", "resin", "warrior", "woven", "tupu", "gold", "implements", "tunic", "stirrup", "votive", "jar", "camelid", "stone", "sculpture", "spoon", "cornered", "knife", "sheet", "ceramics", "turquoise", "ornaments", "pigment", "effigy", "metal", "profile", "post", "head", "spout", "pigmented", "sling", "cast", "ceramic", "cotton", "shell", "beaker", "hammered", "containers", "kero", "bird", "double", "escallonia", "textiles", "ceremonial", "hair", "bag", "staff", "tapestry", "vessel", "funerary", "feathers", "paint", "disk", "fragment", "container"],
     searchData: [
       { year: 1467, id: 313287, title: "Urpu (jar)", keywords: "bottle|ceramic, slip|ceramics-containers", aspectRatio: 0 },
@@ -1912,8 +1919,8 @@ export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; sear
       { year: 1600, id: 320804, title: "Hanging (?) Fragment", keywords: "tapestry fragment|camelid hair, cotton|textiles-woven", aspectRatio: 0 },
       { year: 750, id: 316964, title: "Four-Cornered Hat", keywords: "hat|camelid hair|textiles-costumes", aspectRatio: 0 },
     ],
-  },
-  tajMahal: {
+  }),
+  tajMahal: () => ({
     searchSuggestions: ["shrine", "dagger", "alloy", "stone", "sculpture", "ink", "paper", "album", "leather", "katar", "folio", "textiles", "sandstone", "fragment", "semiprecious", "coins", "illustrated", "relief", "red", "silk", "bronze", "jade", "black", "wood", "inlay", "paintings", "painted", "steel", "manuscript", "buddha", "crystal", "metalwork", "painting", "bowl", "portrait", "inlays", "plaque", "figure", "vishnu", "rubies", "leaf", "goddess", "copper", "shah", "brass", "lion", "coin", "series", "silver", "terracotta", "krishna", "king", "opaque", "lakshmi", "metal", "iron", "blade", "standing", "ivory", "rock", "khanjar", "shape", "ruby", "shiva", "codices", "nephrite", "stele", "ivories", "ganesha", "gold", "watercolor", "dyed", "seated", "box", "daggers", "inlaid", "head", "emerald", "armor", "textile", "sheath", "velvet", "pair", "jahan"],
     searchData: [
       { year: 449, id: 38205, title: "Standing Four-Armed Vishnu", keywords: "figure|terracotta|sculpture", aspectRatio: 0 },
@@ -2327,8 +2334,8 @@ export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; sear
       { year: 963, id: 39326, title: "Standing Vishnu", keywords: "figure|copper alloy|metalwork", aspectRatio: 0 },
       { year: 1850, id: 31851, title: "Dagger (Khanjar) with Sheath", keywords: "dagger (khanjar) with sheath|steel, jade, gold, velvet, pearl, turquoise, wood|daggers", aspectRatio: 0 },
     ],
-  },
-  christRedeemer: {
+  }),
+  christRedeemer: () => ({
     searchSuggestions: ["ivory", "blown", "cane", "hole", "vibrated", "aerophone", "blow", "fan", "flute", "bamboo", "lip"],
     searchData: [
       { year: 1849, id: 215298, title: "Square", keywords: "square|drawnwork|", aspectRatio: 0 },
@@ -2349,8 +2356,8 @@ export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; sear
       { year: 1850, id: 502182, title: "Caracasha", keywords: "caracasha|gourd, cane or bamboo, basketry, fibercord, rubber or resin|aerophone-lip vibrated-trumpet / trombone", aspectRatio: 0 },
       { year: 1887, id: 122578, title: "Fan", keywords: "fan|feathers, ivory|", aspectRatio: 0 },
     ],
-  },
-  pyramidsGiza: {
+  }),
+  pyramidsGiza: () => ({
     searchSuggestions: ["maatkare", "cylinder", "seal", "iii", "shabti", "alloy", "travertine", "faience", "jasper", "abumeh", "seneb", "impressed", "stela", "clay", "khasekhemwy", "abu", "royal", "glass", "fragment", "bronzes", "relief", "red", "bronze", "steatite", "egyptian", "horus", "black", "lower", "wood", "isis", "upper", "scarab", "jar", "pendant", "amenhotep", "psamtik", "statue", "ptah", "temple", "nesut", "god", "plaque", "figure", "man", "amun", "greywacke", "model", "leaf", "goddess", "copper", "miscellaneous", "lion", "silver", "meh", "king", "cone", "linen", "seker", "standing", "ivory", "group", "glazed", "quartzite", "dwarf", "funerary", "paint", "limestone", "sealing", "granite", "statuette", "amulet", "woman", "image", "depicting", "unfired", "bity", "alabaster", "treasurer", "pottery", "document", "mud", "egypt", "gold", "name", "bone", "carnelian", "head", "pataikos", "block", "pair", "inscribed"],
     searchData: [
       { year: -2649, id: 551010, title: "Cup", keywords: "cup|pottery|", aspectRatio: 0 },
@@ -2727,5 +2734,5 @@ export const searchCatalog: Record<WonderId, { searchSuggestions: string[]; sear
       { year: -2649, id: 543922, title: "Ewer", keywords: "vessel, ewer|copper|", aspectRatio: 0 },
       { year: -182, id: 250532, title: "Faience statuette of Aphrodite", keywords: "amulet, aphrodite|faience|miscellaneous-faience", aspectRatio: 0 },
     ],
-  },
+  }),
 };

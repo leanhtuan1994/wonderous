@@ -23,7 +23,7 @@ import display from './assets/fonts/YesevaOne-Regular.ttf'
 import title from './assets/fonts/TenorSans-Regular.ttf'
 import quote from './assets/fonts/CinzelDecorative-Regular.ttf'
 import mono from './assets/fonts/B612Mono-Regular.ttf'
-import chineseQuote from './assets/fonts/MaShanZheng-Regular.ttf'
+import chineseQuote from './assets/fonts/MaShanZheng-Editorial.ttf'
 
 export const fonts = { body, bold, display, title, quote, mono }
 export const palette = {

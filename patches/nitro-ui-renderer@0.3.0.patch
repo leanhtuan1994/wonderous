@@ -1,0 +1,200 @@
+diff --git a/android/src/main/java/com/margelo/nitro/renderer/HybridImageLoader.kt b/android/src/main/java/com/margelo/nitro/renderer/HybridImageLoader.kt
+index 8c3d367..ac4bf01 100644
+--- a/android/src/main/java/com/margelo/nitro/renderer/HybridImageLoader.kt
++++ b/android/src/main/java/com/margelo/nitro/renderer/HybridImageLoader.kt
+@@ -24,6 +24,7 @@ private constructor(
+   private var source: Promise<DecodeImage>? = null
+   private var cachedTarget: ImageDecodeTarget? = null
+   private var cached: HybridImageSpec? = null
++  private var reusable = WeakReference<HybridImageSpec>(null)
+   private var loading: Promise<HybridImageSpec>? = null
+ 
+   init {
+@@ -77,7 +78,7 @@ private constructor(
+ 
+   private fun loadImage(target: ImageDecodeTarget?): Promise<HybridImageSpec> {
+     if (allowCaching && cachedTarget == target) {
+-      val image = cached
++      val image = cached ?: reusable.get()
+       if (image != null) return Promise.resolved(image)
+       val pending = loading
+       if (pending != null) return pending
+@@ -91,12 +92,14 @@ private constructor(
+       val token = Any()
+       generation = token
+       cachedTarget = target
++      reusable.clear()
+       cached = null
+       loading = result
+       result.then { image ->
+         onMain {
+           if (generation === token) {
+-            cached = image
++            if (target == null || requests.isNotEmpty()) cached = image
++            if (target != null) reusable = WeakReference(image)
+             loading = null
+           }
+         }
+@@ -120,7 +123,10 @@ private constructor(
+     val size = if (forView.decodeSize != ImageDecodeSize.ORIGINAL && forView.resizeMode != ResizeMode.CENTER) {
+       val view = forView.nativeState.view
+       if (view.width <= 0 || view.height <= 0) return
+-      ImageDecodeTarget(view.width, view.height, forView.resizeMode == ResizeMode.CONTAIN)
++      // Fractional layout rounds neighboring tiles to different pixels. Reuse a
++      // decode large enough for both instead of uploading the same image twice.
++      fun bucket(pixels: Int) = if (pixels < 64) pixels else ((pixels + 7) / 8) * 8
++      ImageDecodeTarget(bucket(view.width), bucket(view.height), forView.resizeMode == ResizeMode.CONTAIN)
+     } else null
+     val result = loadImage(size)
+     result.then { image ->
+@@ -145,6 +151,7 @@ private constructor(
+   override fun dropImage(forView: HybridImageViewSpec) {
+     requests.remove(forView)
+     forView.setLoadedImage(null)
++    if (requests.isEmpty() && cachedTarget != null) cached = null
+   }
+ 
+   override fun close() {
+@@ -154,6 +161,7 @@ private constructor(
+     cached = null
+     loading = null
+     source = null
++    reusable.clear()
+     load = null
+   }
+ 
+diff --git a/android/src/main/java/com/margelo/nitro/renderer/ImageContent.kt b/android/src/main/java/com/margelo/nitro/renderer/ImageContent.kt
+index 637401e..3c89f1c 100644
+--- a/android/src/main/java/com/margelo/nitro/renderer/ImageContent.kt
++++ b/android/src/main/java/com/margelo/nitro/renderer/ImageContent.kt
+@@ -5,6 +5,7 @@ import android.graphics.Bitmap
+ import android.graphics.Canvas
+ import android.graphics.drawable.BitmapDrawable
+ import android.graphics.drawable.Drawable
++import java.lang.ref.WeakReference
+ 
+ internal sealed interface ImageContent {
+   val width: Int
+@@ -20,10 +21,34 @@ internal sealed interface ImageContent {
+     override val height = bitmap.height
+     override val memorySize = bitmap.allocationByteCount.toLong()
+ 
+-    override fun pixels() = bitmap
++    private var readback = WeakReference<Bitmap>(null)
++
++    @Synchronized override fun pixels(): Bitmap {
++      if (bitmap.config != Bitmap.Config.HARDWARE) return bitmap
++      return readback.get() ?: bitmap.copy(Bitmap.Config.ARGB_8888, false).also {
++        readback = WeakReference(it)
++      }
++    }
+ 
+     override fun drawable(): Drawable {
+-      val drawable = BitmapDrawable(null, bitmap)
++      val drawable = if (android.os.Build.VERSION.SDK_INT < 31 || bitmap.config != Bitmap.Config.HARDWARE) {
++        BitmapDrawable(null, bitmap)
++      } else object : BitmapDrawable(null, bitmap) {
++        override fun draw(canvas: Canvas) {
++          if (canvas.isHardwareAccelerated) {
++            super.draw(canvas)
++            return
++          }
++          // A software snapshot still uses BitmapDrawable's density, gravity and tint.
++          val original = getBitmap()
++          setBitmap(pixels())
++          try {
++            super.draw(canvas)
++          } finally {
++            setBitmap(original)
++          }
++        }
++      }
+       drawable.setTargetDensity(bitmap.density)
+       return drawable
+     }
+diff --git a/android/src/main/java/com/margelo/nitro/renderer/ImageDecoding.kt b/android/src/main/java/com/margelo/nitro/renderer/ImageDecoding.kt
+index 6e95196..eaf933a 100644
+--- a/android/src/main/java/com/margelo/nitro/renderer/ImageDecoding.kt
++++ b/android/src/main/java/com/margelo/nitro/renderer/ImageDecoding.kt
+@@ -25,7 +25,7 @@ internal object ImageDecoding {
+     return decode { file.inputStream() }
+   }
+ 
+-  private fun decode(target: ImageDecodeTarget? = null, open: () -> InputStream): Bitmap {
++  private fun decode(target: ImageDecodeTarget? = null, displayResource: Boolean = false, open: () -> InputStream): Bitmap {
+     val options = BitmapFactory.Options()
+     options.inPreferredConfig = Bitmap.Config.ARGB_8888
+     options.inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+@@ -38,6 +38,14 @@ internal object ImageDecoding {
+       orientation = orientation(options.outMimeType, open)
+       configureSampling(options, orientation, target)
+       options.inJustDecodeBounds = false
++      // Large bundled illustrations go straight to graphics memory. The view can
++      // draw them without keeping a second decoded ARGB buffer in the native heap.
++      if (displayResource && android.os.Build.VERSION.SDK_INT >= 31 &&
++        target.width.toLong() * target.height >= 256 * 256 &&
++        orientation in ExifInterface.ORIENTATION_UNDEFINED..ExifInterface.ORIENTATION_NORMAL
++      ) {
++        options.inPreferredConfig = Bitmap.Config.HARDWARE
++      }
+       bitmap = decodeBitmap(options, open)
+     } else {
+       bitmap = decodeBitmap(options, open)
+@@ -109,7 +117,7 @@ internal object ImageDecoding {
+     val path = value.string?.toString().orEmpty()
+     val png = path.endsWith(".png") && !path.endsWith(".9.png")
+     if (png || path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".webp")) {
+-      val bitmap = decode(target) { resources.openRawResource(id) }
++      val bitmap = decode(target, displayResource = true) { resources.openRawResource(id) }
+       return HybridImage(bitmap)
+     }
+     val drawable = resources.getDrawable(id, context.theme)
+diff --git a/android/src/main/java/com/margelo/nitro/renderer/NitroViewGroup.kt b/android/src/main/java/com/margelo/nitro/renderer/NitroViewGroup.kt
+index dc34866..e9a4b25 100644
+--- a/android/src/main/java/com/margelo/nitro/renderer/NitroViewGroup.kt
++++ b/android/src/main/java/com/margelo/nitro/renderer/NitroViewGroup.kt
+@@ -39,6 +39,15 @@ open class NitroViewGroup(context: Context) : ViewGroup(context), GestureHost {
+     bounds.union(renderer.visualBounds)
+   }
+ 
++  // Passing alpha through a bare wrapper around one non-overlapping child gives
++  // the same pixels without allocating an offscreen texture for the whole group.
++  override fun hasOverlappingRendering(): Boolean {
++    val state = tag as? ViewState ?: return super.hasOverlappingRendering()
++    if (javaClass != NitroViewGroup::class.java || hasBoxShadows || state.hasVisibleBackground ||
++      foreground != null || childCount != 1) return super.hasOverlappingRendering()
++    return getChildAt(0).hasOverlappingRendering()
++  }
++
+   private var paintAlpha = 255
+ 
+   override fun onDescendantInvalidated(child: View, target: View) {
+diff --git a/android/src/main/java/com/margelo/nitro/renderer/ViewState.kt b/android/src/main/java/com/margelo/nitro/renderer/ViewState.kt
+index ba7162b..997f8f6 100644
+--- a/android/src/main/java/com/margelo/nitro/renderer/ViewState.kt
++++ b/android/src/main/java/com/margelo/nitro/renderer/ViewState.kt
+@@ -32,6 +32,9 @@ class ViewState(
+   internal val clipsContent: Boolean get() = clipsToBounds
+   private val background = GradientDrawable()
+   private var gradientBackground: GradientBackground? = null
++  internal val hasVisibleBackground: Boolean
++    get() = view.background !== background || borderPixels > 0 ||
++      android.graphics.Color.alpha(background.color?.defaultColor ?: 0) != 0
+   private val textInsets = if (view is TextView) FloatArray(4) else null
+   var layoutFrame = Frame(0.0, 0.0, 0.0, 0.0)
+   private var gestures: GestureDispatcher? = null
+diff --git a/android/src/main/java/com/margelo/nitro/renderer/VisibleImageView.kt b/android/src/main/java/com/margelo/nitro/renderer/VisibleImageView.kt
+index 4f2fbcc..3560b76 100644
+--- a/android/src/main/java/com/margelo/nitro/renderer/VisibleImageView.kt
++++ b/android/src/main/java/com/margelo/nitro/renderer/VisibleImageView.kt
+@@ -42,7 +42,9 @@ internal class VisibleImageView(context: Context) :
+ 
+   override fun hasOverlappingRendering(): Boolean {
+     // All filtered pixels belong to one padded RenderNode, including the original image.
+-    return shadows == null && super.hasOverlappingRendering()
++    if (shadows != null) return false
++    val state = tag as? ViewState ?: return super.hasOverlappingRendering()
++    return state.hasVisibleBackground || foreground != null
+   }
+ 
+   override fun draw(canvas: Canvas) {
