@@ -1,46 +1,62 @@
 # Wonderous
 
-Ứng dụng khám phá tám kỳ quan thế giới, viết bằng React, TypeScript và [Nitro UI](https://github.com/margelo/nitro-ui) cho iOS và Android. Vuốt ngang để chuyển kỳ quan, vuốt lên để đọc về lịch sử, kiến trúc và vị trí. Từ mỗi kỳ quan, bạn có thể mở thư viện ảnh, tìm hiện vật, xem dòng thời gian và thu thập các hiện vật ẩn. Ứng dụng có nội dung tiếng Anh và tiếng Trung giản thể.
+Wonderous is a native iOS and Android port of gskinner’s Flutter app, built with React, TypeScript, and Nitro UI. Swipe between eight illustrated world wonders to explore their history and architecture, browse photographs, and discover museum artifacts. The app includes the original English and Simplified Chinese content.
 
-![Trang chủ Vạn Lý Trường Thành, bài viết và bộ sưu tập hiện vật trên iOS](docs/wonderous-preview.jpg)
+![The Great Wall home screen, its illustrated article, and the artifact collection on iOS](docs/wonderous-preview.jpg)
 
-## Chạy ứng dụng
+## Getting started
 
-Cài Bun và bộ công cụ cho nền tảng cần chạy. iOS cần máy Mac Apple Silicon, Xcode 27 và iOS Simulator. Android cần JDK 17, Android SDK 36, NDK 29.0.14206865, CMake 3.22.1, Python 3 và một thiết bị hoặc trình giả lập. Chi tiết có trong [hướng dẫn cài Nitro UI](https://nitro-ui.com/docs/installation).
+Install Bun and the tools for your target platform. See the [Nitro UI installation guide](https://nitro-ui.com/docs/installation).
+
+| Platform | Requirements |
+| --- | --- |
+| iOS | Apple Silicon Mac, Xcode 27, and an iOS Simulator |
+| Android | JDK 17, Android SDK 36, NDK 29.0.14206865, CMake 3.22.1, Python 3, and an emulator or device |
+
+Run the following commands from the repository root.
 
 ```sh
-bun install
+bun install --frozen-lockfile
 bun run start
 ```
 
-Trong terminal của Nitro UI, nhấn `i` để chạy iOS hoặc `a` để chạy Android. Để kiểm tra mã và dữ liệu, chạy:
+In the Nitro UI terminal, press `i` to launch on iOS or `a` to launch on Android.
+
+## Builds and tests
+
+Build a release for your target platform.
 
 ```sh
-bun run typecheck
-bun test tests
-```
-
-Hai lệnh dưới đây tạo bản build để kiểm tra riêng từng nền tảng:
-
-```sh
+# iOS Simulator
 bun run ios --build-only --release
+
+# Android arm64
 bun run android --build-only --release --abi arm64-v8a
 ```
 
-Các bài viết, hình minh họa và chỉ mục tìm kiếm đi kèm ứng dụng. Ảnh thư viện, ảnh và thông tin chi tiết của bảo tàng, bản đồ và video cần kết nối mạng. Ngôn ngữ, kỳ quan đang xem và bộ sưu tập được lưu trên thiết bị. Widget bộ sưu tập trên iOS dùng App Group `group.com.leanhtuan.wonderous.widget` cho ứng dụng và widget khi ký bản cài thiết bị.
+Run the TypeScript checks and catalog tests.
 
-## Đối chiếu với bản Flutter
+```sh
+bun run typecheck
+bun run test
+```
 
-Đã chạy bản Release trên iOS Simulator và Android Emulator, đối chiếu giao diện với ảnh chụp ứng dụng Flutter gốc và kiểm tra luồng tìm hiện vật → mở bộ sưu tập → đóng và mở lại ứng dụng. Bộ kiểm thử so sánh toàn bộ dữ liệu hai ngôn ngữ với danh mục Dart gốc, gồm 192 ảnh, 2.686 mục tra cứu và 24 hiện vật ẩn.
+When signing for a physical iOS device, enable the `group.com.leanhtuan.wonderous.widget` App Group for both the app and its collection widget so they can share discovery progress.
 
-Trong bài viết, bản đồ trực tuyến mở ở mức thu phóng 3. Chạm để xem bản đồ vệ tinh ở mức 17. Khi ngoại tuyến, ứng dụng dùng bản đồ Natural Earth đã đóng gói, với kiểu bản đồ và nhãn địa danh riêng. Google Maps và YouTube dùng trình xem web trong ứng dụng. Chữ, thao tác chuyển màn hình và một số hiệu ứng động có thể khác theo bộ hiển thị native. [Phạm vi kiểm chứng](plans/261202-2114-wonderous-nitro/phase-02-delivery.md).
+## Content and offline use
 
-## Nguồn và giấy phép
+Articles, illustrations, and the artifact search index ship with the app. Gallery photographs, museum object details and images, satellite maps, and videos load over the network. Each article includes a bundled regional map for offline use. The app saves your language, selected wonder, and collection progress on the device.
 
-- **Ứng dụng gốc** do [gskinner](https://gskinner.com/) phối hợp với đội ngũ Flutter thực hiện. Bố cục, nội dung, bản dịch, dữ liệu và minh họa trong bản chuyển này dựa trên [flutter-wonderous-app tại commit 30ccc36](https://github.com/gskinnerTeam/flutter-wonderous-app/tree/30ccc36a276223ebbb85dbb290d6ff2facf001ed). Bản quyền © 2022 gskinner.com, theo [giấy phép MIT gốc](LICENSE).
-- **Công nghệ hiển thị** sử dụng [Nitro UI của Margelo](https://github.com/margelo/nitro-ui), phiên bản 0.3.0, theo [giấy phép MIT](licenses/nitro-ui.txt).
-- **Hiện vật** đến từ [The Metropolitan Museum of Art Collection](https://www.metmuseum.org/art/collection). **Ảnh du lịch** thuộc các bộ sưu tập [Unsplash](https://unsplash.com/) mà Wonderous gốc tuyển chọn.
-- **Dữ liệu địa lý** cho ảnh bản đồ trong bài viết lấy từ [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/).
-- **Phông chữ** Yeseva One, Tenor Sans, Raleway, Cinzel Decorative, B612 Mono và Ma Shan Zheng đi kèm [thông báo bản quyền và giấy phép riêng](src/assets/fonts/licenses).
+## Comparison with the Flutter app
 
-Bạn có thể trải nghiệm bản Flutter của tác giả tại [wonderous.app](https://wonderous.app).
+The port was tested on iOS Simulator and Android Emulator, including discovering an artifact, opening its collection entry, and checking that progress survived a restart. The catalog tests compare both locales against the original Dart data, including 192 photographs, 2,686 search entries, and 24 hidden artifacts. See the [catalog tests](tests/data-parity.test.ts).
+
+The comparison image shows the Flutter app in the top row and this port in the bottom row. Native text rendering, transitions, and embedded media controls can differ. [Compare the home screen, article, and gallery](docs/flutter-nitro-comparison.jpg).
+
+## Credits and licenses
+
+- **Original app.** gskinner created Wonderous in collaboration with the Flutter team. This port adapts its layouts, illustrations, editorial content, translations, and catalogs from revision `30ccc36`. Copyright © 2022 gskinner.com. [Original app](https://wonderous.app) · [Upstream source](https://github.com/gskinnerTeam/flutter-wonderous-app/tree/30ccc36a276223ebbb85dbb290d6ff2facf001ed) · [MIT license](LICENSE)
+- **Native UI framework.** The port uses Margelo’s Nitro UI 0.3.0. [Nitro UI](https://github.com/margelo/nitro-ui) · [MIT license](licenses/nitro-ui.txt)
+- **Museum objects and photography.** Artifact records come from The Metropolitan Museum of Art. Travel photographs come from the Unsplash collections curated for Wonderous. [The Met Collection](https://www.metmuseum.org/art/collection) · [gskinner’s Unsplash collections](https://unsplash.com/@gskinner/collections)
+- **Offline maps.** Regional map previews use public-domain Natural Earth data. [Natural Earth terms of use](https://www.naturalearthdata.com/about/terms-of-use/)
+- **Typefaces.** The app bundles Yeseva One, Tenor Sans, Raleway, Cinzel Decorative, B612 Mono, and Ma Shan Zheng. [Font licenses](src/assets/fonts/licenses)
