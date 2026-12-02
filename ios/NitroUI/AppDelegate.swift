@@ -17,7 +17,11 @@ final class AppDelegate: NitroUIAppDelegate {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     nitroUIRegisterAppModules()
-    registerDevLoader()
+    #if DEBUG
+    if !ProcessInfo.processInfo.arguments.contains("-WonderousBundledDebug") {
+      registerDevLoader()
+    }
+    #endif
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }
