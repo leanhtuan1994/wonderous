@@ -1,0 +1,17 @@
+pair,variant,home_observed_ms,home_footprint_mib,post_swipe_footprint_mib
+0,deferred,6437,67.5,114.7
+0,control,3268,67.1,114.4
+1,control,2839,67.5,114.5
+1,deferred,3185,67.5,114.8
+2,deferred,3208,67.6,114.9
+2,control,3182,67.3,114.5
+3,control,3153,67.4,114.6
+3,deferred,3154,67.6,114.8
+4,deferred,3102,67.5,114.7
+4,control,3303,67.1,114.3
+5,control,3219,67.3,114.6
+5,deferred,3102,67.3,114.6
+6,deferred,3126,67.8,114.9
+6,control,3229,67.1,114.3
+7,control,3282,67.2,114.3
+7,deferred,3186,67.7,114.7

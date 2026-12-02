@@ -1,0 +1,17 @@
+pair,app,home_observed_ms,previous_poll_ms
+0,Nitro,686,0
+0,Flutter,1268,687
+1,Flutter,1063,648
+1,Nitro,1040,618
+2,Nitro,1215,661
+2,Flutter,1078,616
+3,Flutter,1302,705
+3,Nitro,1172,666
+4,Nitro,1217,567
+4,Flutter,1101,591
+5,Flutter,1029,626
+5,Nitro,1151,617
+6,Nitro,1211,645
+6,Flutter,1014,594
+7,Flutter,1339,720
+7,Nitro,1105,646
