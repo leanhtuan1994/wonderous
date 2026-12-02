@@ -23,6 +23,9 @@ class HybridWonderAccessibility : HybridWonderAccessibilitySpec() {
     override fun constructor() = HybridWonderAccessibility()
   }
 
+  override fun prefersReducedMotion(): Boolean =
+    Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()
+
   override fun setButton(view: HybridViewSpec, label: String, selected: Boolean, activate: Callback<() -> Unit>?) {
     val host = (view as NativeView).nativeState.view
     host.importantForAccessibility = if (activate == null) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_YES

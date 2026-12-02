@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
 import { MMKV } from 'nitro-mmkv'
 import {
   createStackNavigator,
@@ -7,27 +7,20 @@ import {
   useRoute,
   type StackNavigationProp,
 } from 'nitro-ui-navigation'
-import { Image, useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { Image, useSafeAreaInsets, View, type ViewRef } from 'nitro-ui-renderer'
 import { AccessibilityLocale } from './accessibility'
 import { art, scenes } from './assets'
 import { collectibles, getWonders, strings, type Locale, type Wonder } from './data'
 import { Editorial, media } from './editorial'
 import { Gallery } from './gallery'
 import { About, Home, Intro, Menu } from './home'
+import { useMotionValue, VisibleTab } from './motion'
 import { Museum } from './museum'
 import { Events, Timeline } from './timeline'
 import { Box, center, fill, palette, useSize } from './ui'
 
 type Page =
-  | 'home'
-  | 'menu'
-  | 'about'
-  | 'details'
-  | 'timeline'
-  | 'collection'
-  | 'search'
-  | 'artifact'
-  | 'found'
+  'home' | 'menu' | 'about' | 'details' | 'timeline' | 'collection' | 'search' | 'artifact' | 'found'
 type Routes = Record<Page, { id?: string } | undefined>
 const pages: Page[] = [
   'home',
@@ -132,6 +125,10 @@ function TabBar({
     s.wonderDetailsTabLabelEvents,
   ]
   const bg = tab !== 1
+  const bar = useMotionValue(bg ? 1 : 0)
+  useLayoutEffect(() => {
+    bar.settle(bg ? 1 : 0, 300)
+  }, [bg])
   return (
     <View
       layout={
@@ -150,11 +147,15 @@ function TabBar({
             }
       }
     >
-      {bg && <View layout={{ ...fill, top: vertical ? 0 : 12 }} style={{ background: 'white' }} />}
+      <View
+        isUserInteractionEnabled={false}
+        layout={{ ...fill, top: vertical ? 0 : 12 }}
+        style={{ background: 'white', opacity: bar.value }}
+      />
       <Box
         accessibilityLabel={s.wonderDetailsTabSemanticBack}
         onPress={home}
-        layout={{ width: 74, height: 74, padding: bg ? 6 : 2 }}
+        layout={{ width: 74, height: 74, padding: 2 + 4 * bar.value }}
         style={{ background: 'white', cornerRadius: 37 }}
       >
         <View
@@ -189,6 +190,9 @@ function TabBar({
   )
 }
 
+const revealTab = (view: ViewRef | null) => view?.setHidden(false)
+const hideTab = (view: ViewRef | null) => view?.setHidden(true)
+
 function Screen() {
   const p = useContext(Context)!
   const nav = useNavigation<StackNavigationProp<Routes>>()
@@ -201,8 +205,7 @@ function Screen() {
     const handle = (raw: string) => {
       try {
         const url = new URL(raw)
-        if (url.protocol === 'wonderous:' && url.pathname === '/home/collection')
-          nav.navigate('collection')
+        if (url.protocol === 'wonderous:' && url.pathname === '/home/collection') nav.navigate('collection')
       } catch {
         /* Ignore malformed external links. */
       }
@@ -218,8 +221,7 @@ function Screen() {
   const [visited, setVisited] = useState([0])
   const open = (name: Page, value?: string) => {
     const params = value ? { id: value } : undefined
-    if ((page === 'menu' && name !== 'about') || (page === 'found' && name === 'collection'))
-      setReplacement(name)
+    if (page === 'found' && name === 'collection') setReplacement(name)
     else nav.push(name, params)
   }
   const back = () => nav.goBack()
@@ -231,11 +233,7 @@ function Screen() {
   let content
   switch (page) {
     case 'home':
-      content = p.introComplete ? (
-        <Home {...common} />
-      ) : (
-        <Intro locale={p.locale} finish={p.finishIntro} />
-      )
+      content = p.introComplete ? <Home {...common} /> : <Intro locale={p.locale} finish={p.finishIntro} />
       break
     case 'menu':
       content = (
@@ -266,10 +264,11 @@ function Screen() {
           {visited.map((i) => (
             <View
               key={i}
-              layout={i === tab ? fill : { ...fill, left: '100%', right: undefined, width: '100%' }}
+              ref={i === tab ? revealTab : hideTab}
+              layout={fill}
               isUserInteractionEnabled={i === tab}
             >
-              {screens[i]}
+              <VisibleTab.Provider value={i === tab}>{screens[i]}</VisibleTab.Provider>
             </View>
           ))}
           <TabBar
@@ -303,7 +302,12 @@ export function App() {
         <NavigationContainer>
           <Stack.Navigator initialRouteName="home" screenOptions={{ headerShown: false }}>
             {pages.map((page) => (
-              <Stack.Screen name={page} key={page} component={Screen} />
+              <Stack.Screen
+                name={page}
+                key={page}
+                component={Screen}
+                options={page === 'details' ? { sharedElementId: preferences.wonder.id } : undefined}
+              />
             ))}
           </Stack.Navigator>
         </NavigationContainer>

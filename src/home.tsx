@@ -1,24 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useNavigation } from 'nitro-ui-navigation'
 import { Linking } from 'nitro-ui-core'
 import { ImageLoader } from 'nitro-ui-renderer/hybrids'
 import { Image, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import { art, scenes } from './assets'
 import downChevron from './assets/down-chevron.svg'
 import { getWonders, strings, t, type Locale, type Wonder } from './data'
+import { Entrance, Fade, useMotionValue, usePager } from './motion'
+import { wrapPage } from './paging'
 import { Illustration } from './illustration'
-import {
-  Box,
-  center,
-  Dots,
-  fill,
-  fonts,
-  IconButton,
-  Label,
-  palette,
-  Scroll,
-  useSize,
-  useSwipe,
-} from './ui'
+import { Box, center, Dots, fill, fonts, IconButton, Label, palette, Scroll, useSize, useSwipe } from './ui'
 
 export function WonderTitle({ wonder }: { wonder: Wonder }) {
   const [first, ...rest] = wonder.title.split(' ')
@@ -55,15 +46,18 @@ const introPages = [
 ] as const
 
 export function Intro({ locale, finish }: { locale: Locale; finish: () => void }) {
-  const [index, setIndex] = useState(0)
+  const { width, height } = useSize()
+  const small = height < 550
+  const pager = usePager(0, width, introPages.length)
+  const index = pager.index
   const s = strings[locale],
-    safe = useSafeAreaInsets(),
-    small = useSize().height < 550
-  const [photo, mask, title, description] = introPages[index]!
-  const next = () => setIndex(Math.min(index + 1, 2))
-  const swipe = useSwipe((x) => {
-    if (Math.abs(x) > 30) setIndex(Math.max(0, Math.min(2, index + (x < 0 ? 1 : -1))))
-  })
+    safe = useSafeAreaInsets()
+  const next = () => pager.go(index + 1)
+  const swipe = useSwipe(
+    (x) => pager.release(x),
+    (x) => pager.drag(x),
+    pager.cancel,
+  )
   const side = small ? 150 : 250
   return (
     <View
@@ -87,29 +81,44 @@ export function Intro({ locale, finish }: { locale: Locale; finish: () => void }
         accessibilityLabel={s.introSemanticSwipeLeft}
         layout={{ height: side, width: side, overflow: 'hidden' }}
       >
-        <Image
-          image={art[photo]}
-          resizeMode="cover"
-          layout={
-            photo === 'intro-camel'
-              ? { position: 'absolute', right: 0, top: 0, width: (side * 380) / 264, height: side }
-              : fill
-          }
-        />
-        <Image image={art[mask]} resizeMode="stretch" layout={fill} />
+        {introPages.map(([photo, mask], i) => (
+          <Fade key={photo} visible={i === index} duration={0.9} layout={fill}>
+            <Image
+              image={art[photo]}
+              resizeMode="cover"
+              layout={
+                photo === 'intro-camel'
+                  ? { position: 'absolute', right: 0, top: 0, width: (side * 380) / 264, height: side }
+                  : fill
+              }
+            />
+            <Image image={art[mask]} resizeMode="stretch" layout={fill} />
+          </Fade>
+        ))}
       </Box>
-      <View
-        layout={{ height: small ? 100 : 110, paddingHorizontal: 24, maxWidth: 400, ...center, gap: 10 }}
-      >
-        <Label size={24} font={fonts.display} center>
-          {s[title]}
-        </Label>
-        <Label center lineHeight={25}>
-          {s[description]}
-        </Label>
+      <View layout={{ width: '100%', height: small ? 100 : 110, overflow: 'hidden' }}>
+        {pager.visible.map((i) => {
+          const [, , title, description] = introPages[i]!
+          return (
+            <View
+              key={i}
+              layout={{ ...fill, alignItems: 'center', justifyContent: 'center' }}
+              style={{ translateX: (i - pager.page) * width }}
+            >
+              <View layout={{ paddingHorizontal: 24, maxWidth: 400, ...center, gap: 10 }}>
+                <Label size={24} font={fonts.display} center>
+                  {s[title]}
+                </Label>
+                <Label center lineHeight={25}>
+                  {s[description]}
+                </Label>
+              </View>
+            </View>
+          )
+        })}
       </View>
       <View layout={{ height: 55, ...center }}>
-        <Dots count={3} index={index} select={setIndex} />
+        <Dots count={3} index={index} select={pager.go} progress={pager.page} />
       </View>
       <View layout={{ flex: 2 }} />
       <View
@@ -153,35 +162,96 @@ export function Home({
 }) {
   const safe = useSafeAreaInsets(),
     { width, height } = useSize()
-  const [drag, setDrag] = useState({ x: 0, zoom: 0 })
-  const neighbour = getWonders(locale)[(index + (drag.x < 0 ? 1 : 7)) % 8]!
+  const wonders = getWonders(locale)
+  const pager = usePager(index, width, wonders.length, true)
+  const zoom = useMotionValue(0)
+  const axis = useRef<'x' | 'y' | null>(null)
+  const didOpen = useRef(false)
+  const current = wonders[pager.index]!
+  const navigation = useNavigation()
+  useLayoutEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        axis.current = null
+        didOpen.current = false
+        zoom.jump(0)
+      }),
+    [navigation],
+  )
+  useLayoutEffect(() => {
+    if (pager.index !== index) pager.jump(index)
+  }, [index])
+  const enter = () => {
+    const selected = pager.index
+    pager.jump(selected)
+    if (selected !== index) select(selected)
+    open('details')
+  }
+  function release(x: number, y: number) {
+    if (!didOpen.current) {
+      if (axis.current === 'x' || (!axis.current && Math.abs(x) > Math.abs(y))) pager.release(x, select)
+      else if (y <= -150) enter()
+    }
+    zoom.settle(0, 500 * zoom.current.current)
+    axis.current = null
+    didOpen.current = false
+  }
   const swipe = useSwipe(
+    release,
     (x, y) => {
-      setDrag({ x: 0, zoom: 0 })
-      if (Math.abs(x) > Math.abs(y) && Math.abs(x) > 32) select((index + (x < 0 ? 1 : 7)) % 8)
-      else if (y < -145) open('details')
+      if (didOpen.current || Math.max(Math.abs(x), Math.abs(y)) < 2) return
+      axis.current ??= Math.abs(x) > Math.abs(y) ? 'x' : 'y'
+      if (axis.current === 'x') pager.drag(x)
+      else {
+        zoom.jump(Math.max(0, Math.min(1, -y / 150)))
+        if (y <= -150) {
+          didOpen.current = true
+          enter()
+        }
+      }
     },
-    (x, y) => {
-      const horizontal = Math.abs(x) > Math.abs(y)
-      setDrag({
-        x: horizontal ? Math.max(-width, Math.min(width, x)) : 0,
-        zoom: horizontal ? 0 : Math.min(1, Math.max(0, -y / 150)),
-      })
+    () => {
+      pager.cancel(select)
+      zoom.settle(0, 250)
+      axis.current = null
+      didOpen.current = false
     },
   )
+  function pick(i: number) {
+    pager.jump(i)
+    select(i)
+  }
   return (
     <View
       layout={{ flex: 1, overflow: 'hidden' }}
       style={{ background: wonder.bgColor }}
       gestureRecognizers={swipe}
     >
-      <View layout={fill} style={{ translateX: drag.x }}>
-        <Illustration key={wonder.id} wonder={wonder} width={width} height={height} zoom={drag.zoom} />
-      </View>
-      {drag.x !== 0 && (
-        <View layout={fill} style={{ translateX: drag.x + (drag.x < 0 ? width : -width) }}>
-          <Illustration wonder={neighbour} width={width} height={height} />
-        </View>
+      {(['sky', 'monument', 'foreground'] as const).map((layer) =>
+        pager.visible.map((page, order) => {
+          const scene = wonders[wrapPage(page, wonders.length)]!
+          const distance = page - pager.page
+          const sliding = layer === 'monument'
+          return (
+            <View
+              key={layer + scene.id}
+              layout={fill}
+              isUserInteractionEnabled={false}
+              style={{
+                translateX: sliding ? distance * width : 0,
+                opacity: sliding || (order === 0 && layer === 'sky') ? 1 : 1 - Math.abs(distance),
+              }}
+            >
+              <Illustration
+                wonder={scene}
+                width={width}
+                height={height}
+                layer={layer}
+                zoom={layer === 'sky' ? 0 : zoom.value}
+              />
+            </View>
+          )
+        }),
       )}
       <IconButton
         icon="icon-menu"
@@ -200,19 +270,39 @@ export function Home({
       >
         <View style={{ translateY: 18 }} layout={{ alignItems: 'center', gap: 8 }}>
           <Box
-            accessibilityLabel={t(locale, 'animatedArrowSemanticSwipe', { title: wonder.title })}
-            onPress={() => open('details')}
+            accessibilityLabel={t(locale, 'animatedArrowSemanticSwipe', { title: current.title })}
+            onPress={enter}
           >
-            <WonderTitle wonder={wonder} />
+            <Entrance key={current.id}>
+              <WonderTitle wonder={current} />
+            </Entrance>
           </Box>
-          <Dots count={8} index={index} select={select} size={8} />
+          <Dots count={8} index={pager.index} select={pick} size={8} progress={pager.page} />
         </View>
         <Box
-          accessibilityLabel={t(locale, 'animatedArrowSemanticSwipe', { title: wonder.title })}
-          onPress={() => open('details')}
+          accessibilityLabel={t(locale, 'animatedArrowSemanticSwipe', { title: current.title })}
+          onPress={enter}
           layout={{ height: 80, width: 50, ...center }}
         >
-          <Image image={downChevron} resizeMode="contain" layout={{ width: 42, height: 42 }} />
+          {zoom.value > 0 && (
+            <View
+              isUserInteractionEnabled={false}
+              layout={{ position: 'absolute', bottom: 0, width: 50, height: 80 * (1 + 2 * zoom.value) }}
+              style={{
+                opacity: zoom.value * 0.5,
+                cornerRadius: 25,
+                background: {
+                  type: 'linear-gradient',
+                  start: { x: 0.5, y: 0.3 },
+                  end: { x: 0.5, y: 1 },
+                  colors: ['#ffffff00', '#ffffff'],
+                },
+              }}
+            />
+          )}
+          <Entrance key={current.id} duration={0.6} fromY={-28}>
+            <Image image={downChevron} resizeMode="contain" layout={{ width: 42, height: 42 }} />
+          </Entrance>
         </Box>
       </View>
     </View>
@@ -265,64 +355,67 @@ export function Menu({
           gap: 10,
         }}
       >
-        {[
-          [0, 1, 2],
-          [3, -1, 4],
-          [5, 6, 7],
-        ].map((row, r) => (
-          <View key={r} layout={{ flexDirection: 'row', gap: 12 }}>
-            {row.map((i) =>
-              i < 0 ? (
-                <Image
-                  key="compass"
-                  image={art['compass-full']}
-                  resizeMode="contain"
-                  style={{ tintColor: palette.paper }}
-                  layout={{ width: side, height: side, padding: 16 }}
-                />
-              ) : (
-                <Box
-                  key={i}
-                  accessibilityLabel={wonders[i]!.title}
-                  accessibilitySelected={wonders[i]!.id === wonder.id}
-                  onPress={() => select(i)}
-                  layout={{
-                    height: side,
-                    width: side,
-                    overflow: 'hidden',
-                    borderWidth: wonders[i]!.id === wonder.id ? 4 : 0,
-                  }}
-                  style={{ cornerRadius: 8, borderColor: palette.paper }}
-                >
-                  <Image image={scenes[wonders[i]!.id]['wonder-button']} layout={fill} />
-                </Box>
-              ),
-            )}
-          </View>
-        ))}
+        <Entrance fromScale={0.8} layout={{ gap: 10 }}>
+          {[
+            [0, 1, 2],
+            [3, -1, 4],
+            [5, 6, 7],
+          ].map((row, r) => (
+            <View key={r} layout={{ flexDirection: 'row', gap: 12 }}>
+              {row.map((i) =>
+                i < 0 ? (
+                  <Image
+                    key="compass"
+                    image={art['compass-full']}
+                    resizeMode="contain"
+                    style={{ tintColor: palette.paper }}
+                    layout={{ width: side, height: side, padding: 16 }}
+                  />
+                ) : (
+                  <Box
+                    key={i}
+                    accessibilityLabel={wonders[i]!.title}
+                    accessibilitySelected={wonders[i]!.id === wonder.id}
+                    onPress={() => select(i)}
+                    layout={{
+                      height: side,
+                      width: side,
+                      overflow: 'hidden',
+                      borderWidth: wonders[i]!.id === wonder.id ? 4 : 0,
+                    }}
+                    style={{ cornerRadius: 8, borderColor: palette.paper }}
+                  >
+                    <Image image={scenes[wonders[i]!.id]['wonder-button']} layout={fill} />
+                  </Box>
+                ),
+              )}
+            </View>
+          ))}
+        </Entrance>
         <View layout={{ width: side * 3.3, marginTop: 16 }}>
           {actions.map(([page, icon, label], i) => (
-            <Box
-              key={page}
-              accessibilityLabel={s[label]}
-              onPress={() => open(page)}
-              layout={{ height: 66, justifyContent: 'center' }}
-            >
-              {i > 0 && (
-                <View
-                  layout={{ height: 1, width: '100%', position: 'absolute', top: 0 }}
-                  style={{ background: palette.muted }}
-                />
-              )}
-              <View layout={{ flexDirection: 'row', gap: 10, ...center }}>
-                <Image
-                  image={art[icon]}
-                  style={{ tintColor: palette.paper }}
-                  layout={{ width: 21, height: 21 }}
-                />
-                <Label font={fonts.bold}>{s[label]}</Label>
-              </View>
-            </Box>
+            <Entrance key={page} delay={250 + 50 * i} fromY={7}>
+              <Box
+                accessibilityLabel={s[label]}
+                onPress={() => open(page)}
+                layout={{ height: 66, justifyContent: 'center' }}
+              >
+                {i > 0 && (
+                  <View
+                    layout={{ height: 1, width: '100%', position: 'absolute', top: 0 }}
+                    style={{ background: palette.muted }}
+                  />
+                )}
+                <View layout={{ flexDirection: 'row', gap: 10, ...center }}>
+                  <Image
+                    image={art[icon]}
+                    style={{ tintColor: palette.paper }}
+                    layout={{ width: 21, height: 21 }}
+                  />
+                  <Label font={fonts.bold}>{s[label]}</Label>
+                </View>
+              </Box>
+            </Entrance>
           ))}
         </View>
       </Scroll>

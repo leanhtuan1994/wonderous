@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { AnimationCurve, Image, useRootContext, View, type ViewRef } from 'nitro-ui-renderer'
+import { memo, type ReactNode } from 'react'
+import { Image, useRootContext, View } from 'nitro-ui-renderer'
 import type { ImageLoader } from 'nitro-ui-renderer/hybrids'
 import { art, scenes } from './assets'
 import roller1 from './assets/textures/roller-1.png'
 import roller2 from './assets/textures/roller-2.png'
+import { Entrance } from './motion'
+import { SharedElement } from 'nitro-ui-navigation'
 import type { Wonder, WonderId } from './data'
 
 type Pair = readonly [number, number]
@@ -362,38 +364,6 @@ function frame(left: number, top: number, width: number, height: number) {
   return { position: 'absolute' as const, left, top, width, height }
 }
 
-interface EntranceProps {
-  children: ReactNode
-  layout: ReturnType<typeof frame>
-  from?: Pair
-  fromScale?: number
-  duration: number
-}
-
-function Entrance({ children, layout, from = zero, fromScale = 1, duration }: EntranceProps) {
-  const ref = useRef<ViewRef>(null)
-  const [x, y] = from
-  useLayoutEffect(() => {
-    const view = ref.current
-    if (!view || duration === 0) return
-    view.opacity = 0
-    view.setTranslation(x, y, 0)
-    view.setScale(fromScale, fromScale, 1)
-    const animation = view.animate(duration, AnimationCurve.EaseOut, () => {
-      view.opacity = 1
-      view.setTranslation(0, 0, 0)
-      view.setScale(1, 1, 1)
-    })
-    animation.startAnimation()
-    return () => animation.stopAnimation(true)
-  }, [duration, x, y, fromScale])
-  return (
-    <View ref={ref} layout={layout}>
-      {children}
-    </View>
-  )
-}
-
 function Texture({ scene, width, height }: { scene: Scene; width: number; height: number }) {
   const ratio = scene.texture === roller1 ? 2048 / 2551 : 2048 / 2738
   const tileWidth = Math.min(width, height * ratio)
@@ -440,7 +410,7 @@ function Clouds({ id, width, height }: { id: WonderId; width: number; height: nu
             key={index}
             layout={frame(-200 + x * (width + 100), 50 + y * (height - 100), w, h)}
             duration={1.5}
-            from={[index % 2 ? 1000 : -1000, 0]}
+            fromX={index % 2 ? 1000 : -1000}
           >
             <Image
               image={art['cloud-white']}
@@ -491,10 +461,18 @@ interface IllustrationProps {
   width: number
   height: number
   short?: boolean
+  layer?: 'sky' | 'monument' | 'foreground'
   zoom?: number
 }
 
-export function Illustration({ wonder, width, height, short = false, zoom = 0 }: IllustrationProps) {
+export const Illustration = memo(function Illustration({
+  wonder,
+  width,
+  height,
+  short = false,
+  zoom = 0,
+  layer,
+}: IllustrationProps) {
   const root = useRootContext()
   if (width <= 0 || height <= 0) return null
   const windowHeight = short ? root.view.getFrame().height || height : height
@@ -524,11 +502,14 @@ export function Illustration({ wonder, width, height, short = false, zoom = 0 }:
       (short && layer === 'monument' ? 10 : 0)
     const layerZoom = short || layer === 'sky' ? 1 : zoom * (layer === 'foreground' ? 0.4 : 0.05)
     const scale = 1 + (piece.drag ?? 0) * layerZoom
-    return (
+    const content = (
       <Entrance
         key={wonder.id + piece.name}
-        layout={frame(left, top, w, h)}
-        from={piece.enter}
+        layout={
+          layer === 'monument' && piece === scene.monument[0] ? frame(0, 0, w, h) : frame(left, top, w, h)
+        }
+        fromX={piece.enter?.[0]}
+        fromY={piece.enter?.[1]}
         fromScale={piece.enterScale}
         duration={short ? 0 : 0.45}
       >
@@ -540,6 +521,14 @@ export function Illustration({ wonder, width, height, short = false, zoom = 0 }:
         />
       </Entrance>
     )
+    if (layer === 'monument' && piece === scene.monument[0]) {
+      return (
+        <SharedElement key={piece.name} id={wonder.id} layout={frame(left, top, w, h)}>
+          {content}
+        </SharedElement>
+      )
+    }
+    return content
   }
 
   return (
@@ -550,16 +539,20 @@ export function Illustration({ wonder, width, height, short = false, zoom = 0 }:
         overflow: short && wonder.id !== 'christRedeemer' ? 'visible' : 'hidden',
       }}
     >
-      <View
-        layout={{ ...frame(0, 0, width, height), overflow: 'hidden' }}
-        style={{ background: scene.sky }}
-      >
-        <Texture scene={scene} width={width} height={height} />
-        {renderPiece(scene.skyPiece, 'sky')}
-      </View>
-      {!short && <Clouds key={wonder.id} id={wonder.id} width={width} height={height / 2} />}
-      {scene.monument.map((piece) => renderPiece(piece, 'monument'))}
-      {!short && (
+      {(!layer || layer === 'sky') && (
+        <View
+          layout={{ ...frame(0, 0, width, height), overflow: 'hidden' }}
+          style={{ background: scene.sky }}
+        >
+          <Texture scene={scene} width={width} height={height} />
+          {renderPiece(scene.skyPiece, 'sky')}
+        </View>
+      )}
+      {!short && (!layer || layer === 'sky') && (
+        <Clouds key={wonder.id} id={wonder.id} width={width} height={height / 2} />
+      )}
+      {(!layer || layer === 'monument') && scene.monument.map((piece) => renderPiece(piece, 'monument'))}
+      {!short && (!layer || layer === 'foreground') && (
         <>
           <Shade color={wonder.bgColor} opacity={0.6625 + zoom * 0.2} width={width} height={height} />
           {scene.foreground.map((piece) => renderPiece(piece, 'foreground'))}
@@ -568,4 +561,4 @@ export function Illustration({ wonder, width, height, short = false, zoom = 0 }:
       )}
     </View>
   )
-}
+})

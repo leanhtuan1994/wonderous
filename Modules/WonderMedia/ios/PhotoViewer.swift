@@ -18,6 +18,7 @@ final class PhotoViewer: UIViewController, UIScrollViewDelegate {
     self.onClose = onClose
     super.init(nibName: nil, bundle: nil)
     modalPresentationStyle = .fullScreen
+    modalTransitionStyle = .crossDissolve
   }
   required init?(coder: NSCoder) { return nil }
 
@@ -77,10 +78,24 @@ final class PhotoViewer: UIViewController, UIScrollViewDelegate {
 
   private func move(_ delta: Int) {
     guard urls.indices.contains(index + delta) else { return }
+    let distance = CGFloat(delta) * view.bounds.width
+    let outgoing = UIAccessibility.isReduceMotionEnabled ? nil : scroll.snapshotView(afterScreenUpdates: false)
+    if let outgoing {
+      outgoing.frame = view.bounds
+      outgoing.isUserInteractionEnabled = false
+      view.insertSubview(outgoing, aboveSubview: scroll)
+    }
     index += delta
     scroll.zoomScale = 1
     photo.image = nil
     load()
+    if let outgoing {
+      scroll.transform = CGAffineTransform(translationX: distance, y: 0)
+      UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseOut, .allowUserInteraction], animations: {
+        outgoing.transform = CGAffineTransform(translationX: -distance, y: 0)
+        self.scroll.transform = .identity
+      }, completion: { _ in outgoing.removeFromSuperview() })
+    }
   }
 
   private func load() {

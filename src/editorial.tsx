@@ -1,25 +1,10 @@
-import {
-  createRef,
-  memo,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
-import {
-  AnimationCurve,
-  Image,
-  MaskedView,
-  useSafeAreaInsets,
-  View,
-  type ViewRef,
-} from 'nitro-ui-renderer'
+import { createRef, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AnimationCurve, Image, MaskedView, useSafeAreaInsets, View, type ViewRef } from 'nitro-ui-renderer'
 import { useNavigation } from 'nitro-ui-navigation'
 import { media } from './media'
 import { art, scenes } from './assets'
-import { AccessibilityLocale } from './accessibility'
+import { VisibleTab } from './motion'
+import { AccessibilityLocale, prefersReducedMotion } from './accessibility'
 import { masks, badgeTitles } from './assets/editorial'
 import { collectibles, strings, t, type Locale, type Wonder } from './data'
 import { articleMarkers, ArticleBody, bronze, Compass, type ArticleMarkers } from './editorial-body'
@@ -34,6 +19,71 @@ export function formatYear(locale: Locale, year: number) {
     date: Math.abs(year) || 1,
     era: strings[locale][year < 0 ? 'yearBCE' : 'yearCE'],
   })
+}
+
+function CollectibleIcon({ icon, size }: { icon: keyof typeof art; size: number }) {
+  const visible = useContext(VisibleTab)
+  const navigation = useNavigation()
+  const iconRef = useRef<ViewRef>(null)
+  const shine = useRef<ViewRef>(null)
+  useEffect(() => {
+    const view = iconRef.current
+    const sheen = shine.current
+    if (!visible || !view || !sheen || prefersReducedMotion()) return
+    let timer: ReturnType<typeof setTimeout>
+    let animation: ReturnType<ViewRef['animate']> | undefined
+    let glint: ReturnType<ViewRef['animate']> | undefined
+    function stop() {
+      clearTimeout(timer)
+      animation?.stopAnimation(true)
+      glint?.stopAnimation(true)
+      view!.setScale(1, 1, 1)
+      sheen!.setTranslation(-size, 0, 0)
+    }
+    function schedule() {
+      stop()
+      timer = setTimeout(() => {
+        animation = view!.animate(0.6, AnimationCurve.EaseInOut, () => view!.setScale(1.1, 1.1, 1))
+        glint = sheen!.animate(1.8, AnimationCurve.EaseInOut, () => sheen!.setTranslation(size, 0, 0))
+        animation.startAnimation()
+        glint.startAnimation()
+        timer = setTimeout(() => {
+          animation = view!.animate(0.6, AnimationCurve.EaseOut, () => view!.setScale(1, 1, 1))
+          animation.startAnimation()
+          timer = setTimeout(schedule, 600)
+        }, 1200)
+      }, 4000)
+    }
+    if (navigation.isFocused()) schedule()
+    const focus = navigation.addListener('focus', schedule)
+    const blur = navigation.addListener('blur', stop)
+    return () => {
+      stop()
+      focus()
+      blur()
+    }
+  }, [navigation, visible, size])
+  const image = <Image image={art[icon]} resizeMode="contain" layout={fill} />
+  return (
+    <View ref={iconRef} layout={{ width: size, height: size }}>
+      {image}
+      <MaskedView layout={fill} maskElement={image} isUserInteractionEnabled={false}>
+        <View
+          ref={shine}
+          layout={fill}
+          style={{
+            translateX: -size,
+            background: {
+              type: 'linear-gradient',
+              start: { x: 0, y: 0.45 },
+              end: { x: 1, y: 0.55 },
+              colors: ['#ffffff00', '#ffffff88', '#ffffff00'],
+            },
+          }}
+        />
+      </MaskedView>
+    </View>
+  )
 }
 
 export function Relic({
@@ -58,11 +108,7 @@ export function Relic({
       onPress={() => discover(relic.artifactId)}
       layout={{ height: size, width: size, alignSelf: 'center', ...center }}
     >
-      <Image
-        image={art[relic.iconName]}
-        resizeMode="contain"
-        layout={{ height: size * 0.8, width: size * 0.8 }}
-      />
+      <CollectibleIcon icon={relic.iconName} size={size * 0.8} />
     </Box>
   )
 }

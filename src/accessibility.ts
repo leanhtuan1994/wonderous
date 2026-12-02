@@ -6,6 +6,8 @@ import type { Locale } from './data'
 export const AccessibilityLocale = createContext<Locale>('en')
 const native = new WonderAccessibility()
 
+export const prefersReducedMotion = () => native.prefersReducedMotion()
+
 export function useButtonAccessibility(
   label: string | undefined,
   selected: boolean,

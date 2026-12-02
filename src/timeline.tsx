@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { Entrance, useMotionValue } from './motion'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Image, useSafeAreaInsets, View } from 'nitro-ui-renderer'
-import { usePinch } from './accessibility'
+import { prefersReducedMotion, usePinch } from './accessibility'
 import { scenes } from './assets'
 import {
   getTimelineEvents,
@@ -190,8 +191,11 @@ export function Events({
         layout={{ width: 35, height: 5, marginVertical: 8, alignSelf: 'center' }}
         style={{ background: palette.caption, cornerRadius: 4 }}
       />
-      {wonder.events.map((e) => (
-        <View
+      {wonder.events.map((e, index) => (
+        <Entrance
+          duration={0.9}
+          delay={100 + index * 100}
+          fromY={64}
           key={e.year}
           layout={{ padding: 16, flexDirection: 'row', gap: 13 }}
           style={{ background: palette.dark, cornerRadius: 6 }}
@@ -206,7 +210,7 @@ export function Events({
           <Label layout={{ flex: 1 }} lineHeight={24}>
             {e.description}
           </Label>
-        </View>
+        </Entrance>
       ))}
       <Relic wonder={wonder} index={2} states={states} discover={discover} />
     </Scroll>
@@ -248,19 +252,13 @@ export function Events({
   )
 }
 
-export function Timeline({
-  wonder,
-  locale,
-  back,
-}: {
-  wonder: Wonder
-  locale: Locale
-  back: () => void
-}) {
+export function Timeline({ wonder, locale, back }: { wonder: Wonder; locale: Locale; back: () => void }) {
   const { width, height } = useSize(),
     safe = useSafeAreaInsets()
-  const [year, setYear] = useState(wonder.startYr),
-    [zoom, setZoom] = useState(0.5)
+  const position = useMotionValue(wonder.startYr)
+  const year = Math.round(position.value)
+  const setYear = position.jump
+  const [zoom, setZoom] = useState(0.5)
   const area = Math.max(160, height - safe.top - safe.bottom - 56 - 26 - 8 - 80 - 32)
   const minHeight = 1200 - area / 2
   const chartHeight = minHeight + (5500 - minHeight) * zoom
@@ -273,6 +271,10 @@ export function Timeline({
     setYear(Math.round(clamp(initial.year + (at - area / 2) * range * (1 / initial.height - 1 / next))))
   })
   const scale = chartHeight / range
+  useLayoutEffect(() => {
+    position.jump(clamp(wonder.startYr - 200 / scale))
+    position.settle(wonder.startYr, 1300)
+  }, [wonder.id])
   const chartWidth = Math.min(600, width),
     gap = Math.max(6, (chartWidth - 360) / 2)
   const laneWidth = (chartWidth - 116 - gap * 2) / 3
@@ -282,16 +284,28 @@ export function Timeline({
     setYear(Math.round(clamp(origin.current - y / scale)))
   }
   const drag = useSwipe(
-    (_x, y) => {
+    (_x, y, velocityY) => {
       shift(y)
       origin.current = null
+      if (Math.abs(velocityY) > 100 && !prefersReducedMotion()) {
+        const distance = Math.max(-area * 2, Math.min(area * 2, velocityY * 0.18))
+        position.settle(clamp(position.current.current - distance / scale), 540)
+      }
     },
     (_x, y) => shift(y),
+    () => {
+      origin.current = null
+    },
   )
   const pos = (n: number) => area / 2 + (n - year) * scale
-  const entries = getTimelineEvents(locale)
+  const entries = useMemo(() => getTimelineEvents(locale), [locale])
   const nearest = entries.reduce((a, b) => (Math.abs(a.year - year) <= Math.abs(b.year - year) ? a : b))
   const selected = Math.abs(nearest.year - year) * scale <= 10 ? nearest : undefined
+  const [popup, setPopup] = useState<typeof selected>()
+  useEffect(() => {
+    const timer = setTimeout(() => setPopup(selected), 500)
+    return () => clearTimeout(timer)
+  }, [selected])
   const step = chartHeight < 800 ? 500 : chartHeight < 1500 ? 250 : 100
   const ticks = Array.from({ length: Math.floor(range / step) + 1 }, (_, i) => start + i * step).filter(
     (n) => pos(n) >= 0 && pos(n) <= area,
@@ -366,7 +380,7 @@ export function Timeline({
                 <Box
                   key={i}
                   accessibilityLabel={formatYear(locale, e.year) + ' ' + e.description}
-                  onPress={() => setYear(e.year)}
+                  onPress={() => position.settle(e.year, 600)}
                   layout={{
                     position: 'absolute',
                     left: 75,
@@ -423,8 +437,10 @@ export function Timeline({
             </Label>
             <Label>{strings[locale][roundedYear < 0 ? 'yearBCE' : 'yearCE']}</Label>
           </View>
-          {selected && (
-            <View
+          {popup && (
+            <Entrance
+              key={popup.year}
+              fromY={-12}
               isUserInteractionEnabled={false}
               layout={{
                 position: 'absolute',
@@ -439,22 +455,24 @@ export function Timeline({
             >
               <View layout={{ width: 75 }}>
                 <Label size={22} font={fonts.title} color={palette.black}>
-                  {String(Math.abs(selected.year))}
+                  {String(Math.abs(popup.year))}
                 </Label>
                 <Label size={14} color={palette.black}>
-                  {strings[locale][selected.year < 0 ? 'yearBCE' : 'yearCE']}
+                  {strings[locale][popup.year < 0 ? 'yearBCE' : 'yearCE']}
                 </Label>
               </View>
               <View layout={{ width: 1 }} style={{ background: palette.black }} />
               <Label layout={{ flex: 1 }} lineHeight={26} color={palette.black}>
-                {selected.description}
+                {popup.description}
               </Label>
-            </View>
+            </Entrance>
           )}
         </View>
       </View>
       <View layout={{ height: 26, justifyContent: 'center' }}>
-        <Label>{strings[locale][era(year)]}</Label>
+        <Entrance key={era(year)} fromY={5}>
+          <Label>{strings[locale][era(year)]}</Label>
+        </Entrance>
       </View>
       <View layout={{ height: 8 }} />
       <Scrubber

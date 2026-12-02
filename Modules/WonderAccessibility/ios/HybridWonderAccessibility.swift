@@ -3,6 +3,8 @@ internal import NitroUIRenderer
 internal import UIKit
 
 final class HybridWonderAccessibility: HybridWonderAccessibilitySpec {
+  func prefersReducedMotion() -> Bool { UIAccessibility.isReduceMotionEnabled }
+
   func setButton(view: any HybridViewSpec, label: String, selected: Bool, activate: (any Callback<(), Void>)?) {
     let host: UIView = view.view
     guard let activate else {

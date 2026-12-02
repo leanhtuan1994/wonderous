@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { prefersReducedMotion } from './accessibility'
+import { wrapPage } from './paging'
+import { Entrance, useMotionValue, usePager } from './motion'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   createListDataSource,
   Image,
@@ -231,16 +234,13 @@ function Carousel({ wonder, locale, open }: MuseumProps) {
   const landscape = dimensions.width > height
   const width = Math.max(1, dimensions.width - (landscape ? 80 : 0))
   const gallery = highlights.filter((artifact) => artifact.wonder === wonder.id)
-  const [page, setPage] = useState(9999)
-  const [drag, setDrag] = useState(0)
-  const current = gallery[((page % gallery.length) + gallery.length) % gallery.length]!
   const itemWidth = Math.min(400, Math.max(250, height - 200 - height / 2.75)) * 0.666
+  const pager = usePager(9999, itemWidth, gallery.length, true)
+  const current = gallery[pager.index]!
   const swipe = useSwipe(
-    (x) => {
-      setDrag(0)
-      if (Math.abs(x) > 25) setPage((p) => p + (x < 0 ? 1 : -1))
-    },
-    (x) => setDrag(Math.max(-itemWidth, Math.min(itemWidth, x))),
+    (x) => pager.release(x),
+    (x) => pager.drag(x),
+    pager.cancel,
   )
   const short = height <= 800
   return (
@@ -262,20 +262,25 @@ function Carousel({ wonder, locale, open }: MuseumProps) {
       />
       <Header title={strings[locale].artifactsTitleArtifacts} search={() => open('search')} />
       <View layout={{ flex: 1, justifyContent: 'center' }} gestureRecognizers={swipe}>
-        {[-1, 0, 1].map((offset) => {
-          const entry = gallery[(((page + offset) % gallery.length) + gallery.length) % gallery.length]!
-          const w = itemWidth * (offset ? 0.8 : 1) - 20
-          const h = offset ? w : itemWidth * 1.5 - 20
+        {[-2, -1, 0, 1, 2].map((delta) => {
+          const slot = Math.round(pager.page) + delta
+          const offset = slot - pager.page
+          const distance = Math.min(1, Math.abs(offset))
+          const entry = gallery[wrapPage(slot, gallery.length)]!
+          const w = itemWidth * (1 - 0.2 * distance) - 20
+          const h = w + itemWidth * 0.5 * (1 - distance)
           return (
             <Box
-              key={offset}
+              key={slot}
               accessibilityLabel={entry.title}
-              onPress={() => (offset ? setPage((p) => p + offset) : open('artifact', entry.artifactId))}
+              onPress={() =>
+                slot !== Math.round(pager.page) ? pager.go(slot) : open('artifact', entry.artifactId)
+              }
               layout={{
                 position: 'absolute',
-                left: (width - w) / 2 + offset * itemWidth + drag,
+                left: (width - w) / 2 + offset * itemWidth,
                 top: '50%',
-                marginTop: -h / 2 + (offset ? itemWidth * 0.5 : 0),
+                marginTop: -h / 2 + itemWidth * 0.5 * distance,
                 width: w,
                 height: h,
                 padding: 7,
@@ -302,23 +307,25 @@ function Carousel({ wonder, locale, open }: MuseumProps) {
           justifyContent: 'space-between',
         }}
       >
-        <Box onPress={() => open('artifact', current.artifactId)}>
-          <Label center font={fonts.display} color={palette.black} size={30}>
-            {current.title}
-          </Label>
-          {!short && (
-            <Label center color={palette.body}>
-              {current.date || '--'}
+        <Entrance key={current.artifactId} fromY={8}>
+          <Box onPress={() => open('artifact', current.artifactId)}>
+            <Label center font={fonts.display} color={palette.black} size={30}>
+              {current.title}
             </Label>
-          )}
-        </Box>
+            {!short && (
+              <Label center color={palette.body}>
+                {current.date || '--'}
+              </Label>
+            )}
+          </Box>
+        </Entrance>
         {!short && (
           <View layout={{ flexDirection: 'row', ...center }}>
             {gallery.map((_, i) => (
               <Box
                 key={i}
-                onPress={() => setPage(i)}
-                accessibilitySelected={i === page % gallery.length}
+                onPress={() => pager.go(Math.round(pager.page) + i - pager.index)}
+                accessibilitySelected={i === pager.index}
                 accessibilityLabel={t(locale, 'appPageSemanticSwipe', {
                   pageTitle: strings[locale].artifactsSemanticArtifact,
                   current: i + 1,
@@ -327,7 +334,7 @@ function Carousel({ wonder, locale, open }: MuseumProps) {
                 layout={{ padding: 5 }}
               >
                 <View
-                  layout={{ width: i === page % gallery.length ? 16 : 6, height: 6 }}
+                  layout={{ width: i === pager.index ? 16 : 6, height: 6 }}
                   style={{ cornerRadius: 3, background: palette.caption }}
                 />
               </Box>
@@ -497,6 +504,11 @@ function DateRange({
   wonder: Wonder
 }) {
   const inset = useSafeAreaInsets().bottom
+  const panel = useMotionValue(expanded ? 1 : 0)
+  useLayoutEffect(() => {
+    panel.settle(expanded ? 1 : 0, 300)
+  }, [expanded])
+  const progress = panel.value
   const available = Math.max(1, width - 56)
   const span = timelineEndYear - timelineStartYear
   const x = (year: number) => (available * (year - timelineStartYear)) / span
@@ -530,12 +542,12 @@ function DateRange({
     <View
       layout={{
         position: 'absolute',
-        left: expanded ? 0 : 48,
-        right: expanded ? 0 : 48,
-        bottom: expanded ? 0 : Math.max(inset, 12),
+        left: 48 * (1 - progress),
+        right: 48 * (1 - progress),
+        bottom: Math.max(inset, 12) * (1 - progress),
         paddingHorizontal: 28,
         paddingTop: 8,
-        paddingBottom: expanded ? Math.max(inset, 14) : 8,
+        paddingBottom: 8 + (Math.max(inset, 14) - 8) * progress,
       }}
       style={{ background: '#201d1b', cornerRadius: 12 }}
     >
@@ -544,8 +556,12 @@ function DateRange({
           {formattedYear(locale, start) + '  –  ' + formattedYear(locale, end)}
         </Label>
       </Box>
-      {expanded && (
-        <View layout={{ height: 50, overflow: 'visible' }} style={{ background: palette.black }}>
+      {progress > 0 && (
+        <View
+          isUserInteractionEnabled={expanded}
+          layout={{ height: 50 * progress, overflow: expanded && progress === 1 ? 'visible' : 'hidden' }}
+          style={{ background: palette.black }}
+        >
           {stripeCounts.map(([left, n]) => (
             <View
               key={left}
@@ -780,18 +796,26 @@ function Detail({ artifactId = '', locale, back }: MuseumProps) {
   const info = record && (
     <View layout={{ paddingHorizontal: 28, paddingVertical: 42, gap: 8 }}>
       {record.culture && (
-        <Label center font={fonts.title} color={palette.accent}>
-          {record.culture.toUpperCase()}
-        </Label>
+        <Entrance delay={150} duration={0.6}>
+          <Label center font={fonts.title} color={palette.accent}>
+            {record.culture.toUpperCase()}
+          </Label>
+        </Entrance>
       )}
-      <Label center font={fonts.display} size={32}>
-        {record.title}
-      </Label>
-      <View layout={{ flexDirection: 'row', alignItems: 'center', marginVertical: 22, gap: 12 }}>
+      <Entrance delay={250} duration={0.6}>
+        <Label center font={fonts.display} size={32}>
+          {record.title}
+        </Label>
+      </Entrance>
+      <Entrance
+        delay={500}
+        duration={0.6}
+        layout={{ flexDirection: 'row', alignItems: 'center', marginVertical: 22, gap: 12 }}
+      >
         <View layout={{ height: 1, flex: 1 }} style={{ background: palette.caption }} />
         <Image image={art['compass-simple']} resizeMode="contain" layout={{ width: 28, height: 28 }} />
         <View layout={{ height: 1, flex: 1 }} style={{ background: palette.caption }} />
-      </View>
+      </Entrance>
       {[
         [s.artifactDetailsLabelDate, record.objectDate],
         [s.artifactDetailsLabelPeriod, record.period],
@@ -799,17 +823,25 @@ function Detail({ artifactId = '', locale, back }: MuseumProps) {
         [s.artifactDetailsLabelMedium, record.medium],
         [s.artifactDetailsLabelDimension, record.dimensions],
         [s.artifactDetailsLabelClassification, record.classification],
-      ].map(([label, value]) => (
-        <View key={label} layout={{ gap: 3, marginBottom: 10 }}>
+      ].map(([label, value], index) => (
+        <Entrance
+          key={label}
+          delay={600 + 100 * index}
+          fromX={width * 0.15}
+          duration={0.6}
+          layout={{ gap: 3, marginBottom: 10 }}
+        >
           <Label size={13} color={palette.muted} font={fonts.title}>
             {label!.toUpperCase()}
           </Label>
           <Label>{value || '--'}</Label>
-        </View>
+        </Entrance>
       ))}
-      <Label center size={12} color={palette.muted}>
-        {s.homeMenuAboutMet}
-      </Label>
+      <Entrance delay={1500} fromX={width * 0.15}>
+        <Label center size={12} color={palette.muted}>
+          {s.homeMenuAboutMet}
+        </Label>
+      </Entrance>
     </View>
   )
   function showImage() {
@@ -1033,7 +1065,8 @@ function Collection({ locale, states, open, mark, back, reset, artifactId }: Mus
 function Found({ artifactId, locale, states, mark, open, back }: MuseumProps) {
   const item = collectibles.find((c) => c.artifactId === artifactId)
   const { width, height } = useSize()
-  const [elapsed, setElapsed] = useState(0)
+  const [reducedMotion] = useState(prefersReducedMotion)
+  const [elapsed, setElapsed] = useState(reducedMotion ? 2150 : 0)
   const [aspect, setAspect] = useState(1)
   const sparks = useMemo(
     () =>
@@ -1049,6 +1082,7 @@ function Found({ artifactId, locale, states, mark, open, back }: MuseumProps) {
     if (item && !states[item.artifactId]) mark(item.artifactId, 1)
   }, [item, states, mark])
   useEffect(() => {
+    if (reducedMotion) return
     const start = Date.now()
     const timer = setInterval(() => {
       const ms = Math.min(2150, Date.now() - start)
@@ -1056,7 +1090,7 @@ function Found({ artifactId, locale, states, mark, open, back }: MuseumProps) {
       if (ms >= 2150) clearInterval(timer)
     }, 32)
     return () => clearInterval(timer)
-  }, [])
+  }, [reducedMotion])
   if (!item)
     return (
       <View layout={{ flex: 1 }}>
@@ -1131,16 +1165,15 @@ function Found({ artifactId, locale, states, mark, open, back }: MuseumProps) {
                 boxShadow: [{ offsetX: 0, offsetY: 5, blurRadius: 30, color: palette.accent }],
               }}
             >
-              <MuseumImage
-                id={item.artifactId}
-                mode="contain"
-                layout={{ flex: 1 }}
-                onAspect={setAspect}
-              />
+              <MuseumImage id={item.artifactId} mode="contain" layout={{ flex: 1 }} onAspect={setAspect} />
             </View>
           </View>
           <View layout={{ alignItems: 'center', gap: 8 }}>
-            <View layout={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Entrance
+              duration={0.6}
+              fromScale={0.3}
+              layout={{ flexDirection: 'row', alignItems: 'center' }}
+            >
               <Image image={art['ribbon-end']} resizeMode="stretch" layout={{ width: 22, height: 28 }} />
               <View
                 layout={{ paddingVertical: 6, paddingHorizontal: 12 }}
@@ -1156,17 +1189,23 @@ function Found({ artifactId, locale, states, mark, open, back }: MuseumProps) {
                 layout={{ width: 22, height: 28 }}
                 style={{ scaleX: -1 }}
               />
-            </View>
-            <Label center size={short ? 24 : 32} font={fonts.display}>
-              {item.title}
-            </Label>
-            <Label center size={14} font={fonts.title} color={palette.accent}>
-              {culture.toUpperCase()}
-            </Label>
+            </Entrance>
+            <Entrance duration={0.6} delay={450}>
+              <Label center size={short ? 24 : 32} font={fonts.display}>
+                {item.title}
+              </Label>
+            </Entrance>
+            <Entrance duration={0.6} delay={600}>
+              <Label center size={14} font={fonts.title} color={palette.accent}>
+                {culture.toUpperCase()}
+              </Label>
+            </Entrance>
           </View>
-          <Button onPress={() => open('collection', item.artifactId)}>
-            {s.collectibleFoundButtonViewCollection.toUpperCase()}
-          </Button>
+          <Entrance duration={0.6} delay={600} fromY={50}>
+            <Button onPress={() => open('collection', item.artifactId)}>
+              {s.collectibleFoundButtonViewCollection.toUpperCase()}
+            </Button>
+          </Entrance>
         </View>
       )}
       <View layout={{ position: 'absolute', top: 0, left: 0, right: 0 }}>

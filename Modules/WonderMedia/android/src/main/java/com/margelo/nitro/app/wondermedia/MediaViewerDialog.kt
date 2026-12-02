@@ -137,16 +137,29 @@ class MediaViewerDialog : DialogFragment() {
     if (urls.size > 1) gallery.addView(arrows, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
     fun display(index: Int) {
       if (index !in urls.indices) return
+      val direction = index.compareTo(photoIndex)
       photoIndex = index
       previous.isEnabled = index > 0
       next.isEnabled = index < urls.lastIndex
       previous.alpha = if (previous.isEnabled) 1f else .35f
       next.alpha = if (next.isEnabled) 1f else .35f
-      photoContainer.removeAllViews()
+      val outgoing = photoContainer.getChildAt(photoContainer.childCount - 1)
+      // A second tap can arrive before the previous outgoing page finishes.
+      while (photoContainer.childCount > 1) photoContainer.removeViewAt(0)
       val photo = ZoomPhotoView(context)
       photo.onPage = { direction -> display(photoIndex + direction) }
       photoContainer.addView(photo)
       photo.load(Uri.parse(urls[index]))
+      if (outgoing != null && direction != 0) {
+        val distance = direction * photoContainer.width.toFloat()
+        photo.translationX = distance
+        val curve = android.view.animation.DecelerateInterpolator()
+        photo.animate().translationX(0f).setDuration(300).setInterpolator(curve).start()
+        outgoing.animate().translationX(-distance).setDuration(300).setInterpolator(curve)
+          .withEndAction { photoContainer.removeView(outgoing) }.start()
+      } else if (outgoing != null) {
+        photoContainer.removeView(outgoing)
+      }
     }
     previous.setOnClickListener { display(photoIndex - 1) }
     next.setOnClickListener { display(photoIndex + 1) }

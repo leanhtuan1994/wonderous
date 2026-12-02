@@ -13,6 +13,7 @@ import {
   type ViewProps,
 } from 'nitro-ui-renderer'
 import { ImageLoader } from 'nitro-ui-renderer/hybrids'
+import { wrapPage } from './paging'
 import { art } from './assets'
 import { AccessibilityLocale, useButtonAccessibility } from './accessibility'
 import { strings, t } from './data'
@@ -60,16 +61,25 @@ function useTap(action?: () => void) {
   }, [])
 }
 
-export function useSwipe(end: (x: number, y: number) => void, change?: (x: number, y: number) => void) {
-  const handlers = useRef({ end, change })
-  handlers.current = { end, change }
+export function useSwipe(
+  end: (x: number, y: number, velocityY: number) => void,
+  change?: (x: number, y: number) => void,
+  cancel?: () => void,
+) {
+  const handlers = useRef({ end, change, cancel })
+  handlers.current = { end, change, cancel }
   return useMemo(() => {
     const gesture = new PanGestureRecognizer()
     gesture.onPan = (pan, view) => {
       const { x, y } = pan.translation(view)
-      if (pan.state === GestureRecognizerState.Ended) handlers.current.end(x, y)
-      else if (pan.state === GestureRecognizerState.Cancelled) handlers.current.change?.(0, 0)
-      else handlers.current.change?.(x, y)
+      if (pan.state === GestureRecognizerState.Ended) handlers.current.end(x, y, pan.velocity(view).y)
+      else if (
+        pan.state === GestureRecognizerState.Cancelled ||
+        pan.state === GestureRecognizerState.Failed
+      ) {
+        if (handlers.current.cancel) handlers.current.cancel()
+        else handlers.current.change?.(0, 0)
+      } else handlers.current.change?.(x, y)
     }
     return [gesture]
   }, [])
@@ -232,12 +242,14 @@ export function Dots({
   select,
   size = 6,
   pageTitle,
+  progress = index,
 }: {
   count: number
   index: number
   select?: (i: number) => void
   size?: number
   pageTitle?: string
+  progress?: number
 }) {
   const locale = useContext(AccessibilityLocale)
   return (
@@ -255,7 +267,12 @@ export function Dots({
           layout={{ height: 36, paddingHorizontal: 4, ...center }}
         >
           <View
-            layout={{ height: size, width: size * (i === index ? 2 : 1) }}
+            layout={{
+              height: size,
+              width:
+                size *
+                (1 + Math.max(0, 1 - Math.abs(wrapPage(progress - i + count / 2, count) - count / 2))),
+            }}
             style={{ background: palette.paper, cornerRadius: size }}
           />
         </Box>

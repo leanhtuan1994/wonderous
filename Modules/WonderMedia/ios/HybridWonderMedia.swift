@@ -123,6 +123,7 @@ final class HybridWonderMedia: HybridWonderMediaSpec {
     let navigation = UINavigationController(rootViewController: screen)
     navigation.view.accessibilityIdentifier = isVideo ? "wonderousVideo" : "wonderousMap"
     navigation.modalPresentationStyle = .fullScreen
+    if isVideo { navigation.modalTransitionStyle = .crossDissolve }
     present(navigation)
   }
 
